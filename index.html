@@ -440,6 +440,7 @@ pre.payload{background:#0b1830;color:#a9c3ea;border-radius:12px;padding:14px;fon
       <div class="card" style="border-left:4px solid var(--teal)"><div class="hd"><h3>☁️ Supabase — lidhje cloud (live)</h3><div class="sp"></div><span class="tag t-green" id="sbStatusTag">Lokal (offline)</span></div><div class="bd">
         <p class="mut small" style="margin-top:0">Projekti Supabase <b>KontabPro</b> (<code>fnyfbwyifulayaawixvn</code>, eu-central-1) · 19 tabela · RLS aktiv për 100 firmat. Hyrja bëhet me <b>Supabase Auth</b> (email + fjalëkalim). Pa hyrje, aplikacioni vazhdon normalisht me të dhënat lokale në browser. Çelësi i përdorur është <b>publishable</b> (i sigurt për browser, i mbrojtur nga RLS) — kurrë çelësi sekret/service_role në frontend.</p>
         <div class="frow"><div><label>Email</label><input id="sbEmail" type="email" placeholder="p.sh. zyara@firma.al" autocomplete="username"></div><div><label>Fjalëkalimi</label><input id="sbPass" type="password" placeholder="Fjalëkalimi Supabase" autocomplete="current-password"></div></div>
+        <div class="frow" style="margin-top:8px"><div><label>Emri i zyrës (vetëm për llogari të re zyre)</label><input id="sbOfficeName" placeholder="p.sh. Studio KontabPro sh.p.k."></div><div><label>Lloji i llogarisë</label><select id="sbRoleHint"><option value="office">Zyrë kontabiliteti (stafi)</option><option value="client">Klient — portal i firmës</option></select></div></div>
         <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px">
           <button class="btn sm" onclick="sbSignIn()">Hyr me Supabase</button>
           <button class="btn ghost sm" onclick="sbSignUp()">Krijo llogari</button>
@@ -448,10 +449,14 @@ pre.payload{background:#0b1830;color:#a9c3ea;border-radius:12px;padding:14px;fon
           <button class="btn ghost sm" onclick="sbTestConnection()">Testo lidhjen</button>
         </div>
         <div class="frow" style="margin-top:8px"><div><label>Fjalëkalimi i ri (vetëm pas klikimit të linkut të rivendosjes nga email-i)</label><input id="sbNewPass" type="password" placeholder="Fjalëkalimi i ri (min. 6 karaktere)" autocomplete="new-password"></div><div style="display:flex;align-items:flex-end"><button class="btn ghost sm" onclick="sbUpdatePassword()">Vendos fjalëkalimin e ri</button></div></div>
+        <div class="frow" style="margin-top:10px"><div><label>Email i përdoruesit të ri</label><input id="sbNewUserEmail" type="email" placeholder="klienti@firma.al"></div><div><label>Fjalëkalimi fillestar (min. 6)</label><input id="sbNewUserPass" type="password" placeholder="Ruaje dhe dorëzoja klientit" autocomplete="new-password"></div></div>
+        <div class="frow" style="margin-top:8px"><div><label>Lloji i përdoruesit</label><select id="sbNewUserRole"><option value="client_owner">Klient — pronar i firmës aktive</option><option value="client_viewer">Klient — vetëm shikim</option><option value="accountant">Kontabilist i zyrës</option><option value="assistant">Asistent i zyrës</option><option value="viewer">Zyrë — vetëm shikim</option></select></div><div style="display:flex;align-items:flex-end"><button class="btn sm" onclick="sbAdminCreateUser()">➕ Krijo përdorues (email + fjalëkalim)</button></div></div>
+        <p class="mut small" style="margin:6px 0 0">Përdoruesi krijohet <b>drejtpërdrejt i konfirmuar</b> (pa ftesë dhe pa email konfirmimi) dhe mund të Hyrë menjëherë. Dorëzoja kredencialet klientit në mënyrë të sigurt.</p>
         <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px">
           <button class="btn sm" onclick="sbSyncPush()">⬆ Dërgo firmat në Supabase</button>
           <button class="btn" style="background:var(--teal)" onclick="sbSyncPushDetailed()" title="Dërgon në Supabase, rresht pas rreshti: klientë/furnitorë, fatura, blerje, punonjës, paga (firma aktive), banka, artikuj/stok, ditar (firma aktive), afate dhe detyra">⬆ Dërgo detajet (fatura, klientë, paga...)</button>
           <button class="btn ghost sm" onclick="sbSyncPull()">⬇ Merr firmat nga Supabase</button>
+          <button class="btn ghost sm" onclick="sbSyncPullDetailed()" title="Zëvendëson të dhënat lokale me ato online nga Supabase (detajet e plota). Klientët marrin vetëm firmën e tyre.">⬇ Merr gjithçka nga Supabase (online)</button>
         </div>
         <div class="small mut" id="sbStatus" style="margin-top:10px">Nuk është kryer lidhje ende.</div>
       </div></div>
@@ -3516,30 +3521,99 @@ function printOwnerReport(){
 
 /* ================= SUPABASE (v8) ================= */
 const SUPABASE_CONFIG={url:'https://fnyfbwyifulayaawixvn.supabase.co',publishableKey:'sb_publishable_P39OdOnVmimS7yyQdZvsSQ_qS8h4Haj'};
-let sbClient=null,sbUser=null,sbOfficeId='';try{sbOfficeId=localStorage.getItem('kontabpro_sb_office')||''}catch(e){}
+let sbClient=null,sbUser=null,sbOfficeId='',sbMode='local',sbClientCompanyUuid='';try{sbOfficeId=localStorage.getItem('kontabpro_sb_office')||''}catch(e){}
 function sbUuid(){try{if(window.crypto&&crypto.randomUUID)return crypto.randomUUID()}catch(e){}return 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g,c=>{const r=Math.random()*16|0,v=c==='x'?r:(r&0x3|0x8);return v.toString(16)})}
 function sbCompanyMap(){try{return JSON.parse(localStorage.getItem('kontabpro_sb_company_uuids')||'{}')}catch(e){return{}}}
 function sbSaveCompanyMap(m){try{localStorage.setItem('kontabpro_sb_company_uuids',JSON.stringify(m))}catch(e){}}
 function sbSetStatus(txt){const el=$('sbStatus');if(el)el.innerHTML=esc(txt);const tag=$('sbStatusTag');if(tag){tag.textContent=sbUser?('Supabase: '+sbUser.email):(sbClient?'Gati (pa hyrje)':'Lokal (offline)');tag.className='tag '+(sbUser?'t-green':'t-amber');}}
+async function sbEnsureProfile(roleIfNew){
+  if(!sbClient||!sbUser)return null;
+  try{
+    const ex=await sbClient.from('profiles').select('id,role,email').eq('id',sbUser.id).maybeSingle();
+    if(ex.data&&ex.data.id)return ex.data;
+    const role=roleIfNew||(sbRoleHint()==='client'?'client_owner':'accountant');
+    const row={id:sbUser.id,email:sbUser.email||'',full_name:(sbUser.user_metadata&&sbUser.user_metadata.full_name)||'',role:role};
+    const ins=await sbClient.from('profiles').upsert(row,{onConflict:'id'});
+    if(ins.error)console.warn('profile',ins.error.message);
+    return row;
+  }catch(e){return null}
+}
+function sbRoleHint(){
+  try{return localStorage.getItem('kontabpro_sb_role_hint')||((sbUser&&sbUser.user_metadata&&sbUser.user_metadata.role_hint)||'office')}catch(e){return 'office'}
+}
+function sbModeLabel(){
+  if(sbMode==='office')return 'zyrë: '+sbOfficeId;
+  if(sbMode==='client')return 'portal klienti';
+  if(sbMode==='client-unlinked')return 'klient (pret krijimin nga zyra)';
+  return 'lokal';
+}
 async function sbEnsureOffice(){
   if(!sbClient||!sbUser)throw new Error('Duhet të hysh më parë me Supabase.');
-  try{await sbClient.from('profiles').upsert({id:sbUser.id,email:sbUser.email||'',full_name:(sbUser.user_metadata&&sbUser.user_metadata.full_name)||'',role:'accountant'},{onConflict:'id'});}catch(e){}
   const mem=await sbClient.from('office_members').select('office_id,role').eq('user_id',sbUser.id).eq('is_active',true).limit(1).maybeSingle();
-  if(mem.data&&mem.data.office_id){sbOfficeId=mem.data.office_id;try{localStorage.setItem('kontabpro_sb_office',sbOfficeId)}catch(e){}return sbOfficeId;}
+  if(mem.data&&mem.data.office_id){sbOfficeId=mem.data.office_id;sbMode='office';try{localStorage.setItem('kontabpro_sb_office',sbOfficeId)}catch(e){}return sbOfficeId;}
+  await sbEnsureProfile('owner');
+  const officeName=((($('sbOfficeName')||{}).value)||'').trim()||((sbUser.user_metadata&&sbUser.user_metadata.office_name)||'').trim()||(S.settings&&S.settings.company)||'KontabPro Office';
   sbOfficeId=sbUuid();
-  const ins=await sbClient.from('offices').insert({id:sbOfficeId,name:(S.settings&&S.settings.company)||'KontabPro Office',email:sbUser.email||'',created_by:sbUser.id});
+  const ins=await sbClient.from('offices').insert({id:sbOfficeId,name:officeName,email:sbUser.email||'',created_by:sbUser.id});
   if(ins.error)throw ins.error;
   const mi=await sbClient.from('office_members').insert({office_id:sbOfficeId,user_id:sbUser.id,email:sbUser.email||'',role:'owner'});
   if(mi.error)throw mi.error;
+  try{await sbClient.from('profiles').upsert({id:sbUser.id,email:sbUser.email||'',full_name:(sbUser.user_metadata&&sbUser.user_metadata.full_name)||'',role:'owner'},{onConflict:'id'});}catch(e){}
   try{localStorage.setItem('kontabpro_sb_office',sbOfficeId)}catch(e){}
+  sbMode='office';
   return sbOfficeId;
 }
+async function sbResolveTenancy(){
+  if(!sbClient||!sbUser){sbMode='local';return sbMode;}
+  await sbEnsureProfile();
+  const mem=await sbClient.from('office_members').select('office_id,role').eq('user_id',sbUser.id).eq('is_active',true).limit(1).maybeSingle();
+  if(mem.data&&mem.data.office_id){sbOfficeId=mem.data.office_id;sbMode='office';try{localStorage.setItem('kontabpro_sb_office',sbOfficeId)}catch(e){}return sbMode;}
+  const cu=await sbClient.from('company_users').select('company_id,role').eq('user_id',sbUser.id).eq('is_active',true).limit(1).maybeSingle();
+  if(cu.data&&cu.data.company_id){sbMode='client';sbClientCompanyUuid=cu.data.company_id;return sbMode;}
+  if(sbRoleHint()==='client'){
+    sbMode='client-unlinked';
+    sbSetStatus('Llogaria e klientit '+sbUser.email+' nuk është e lidhur me asnjë firmë. Zyra duhet të krijojë përdoruesin tënd me këtë email (te zyra: Krijo përdorues), pastaj Hyr përsëri.');
+    return sbMode;
+  }
+  await sbEnsureOffice();
+  sbMode='office';
+  return sbMode;
+}
+async function sbAdminCreateUser(){
+  try{
+    if(!sbClient){toast('Supabase nuk është ngarkuar (CDN). Hap faqen në GitHub Pages.','err');return;}
+    if(!sbUser){toast('Hyr më parë si zyrë.','err');return;}
+    await sbResolveTenancy();
+    if(sbMode!=='office'){toast('Vetëm stafi i zyrës mund të krijojë përdorues.','err');return;}
+    const email=((($('sbNewUserEmail')||{}).value)||'').trim().toLowerCase();
+    const pass=(($('sbNewUserPass')||{}).value)||'';
+    const role=(($('sbNewUserRole')||{}).value)||'client_viewer';
+    if(!/.+@.+\..+/.test(email)){toast('Vendos një email valid.','err');return;}
+    if(pass.length<6){toast('Fjalëkalimi fillestar duhet min. 6 karaktere.','err');return;}
+    const isClient=role.indexOf('client_')===0;
+    const companyUuid=isClient?(sbCompanyMap()[S.activeCompanyId]||''):null;
+    if(isClient&&!companyUuid){toast('Firma aktive nuk është në Supabase ende — kliko së pari "Dërgo firmat në Supabase".','err');return;}
+    sbSetStatus('Po krijohet përdoruesi '+email+' ('+role+')...');
+    const res=await sbClient.functions.invoke('create-user',{body:{email:email,password:pass,role:role,office_id:sbOfficeId,company_id:companyUuid}});
+    if(res.error){
+      let msg=res.error.message||'gabim i panjohur';
+      try{if(res.error.context){const j=await res.error.context.json();if(j&&j.error)msg=j.error;}}catch(e){}
+      sbSetStatus('Krijimi i përdoruesit dështoi: '+msg);
+      toast('Krijimi dështoi: '+msg,'err');return;
+    }
+    const d=res.data||{};
+    if($('sbNewUserPass'))$('sbNewUserPass').value='';
+    sbSetStatus('Përdoruesi '+email+' u krijua ('+role+(d.linked_existing?', përdoruesi ekzistues u lidh/u përditësua':'')+'). Mund të Hyrë menjëherë me email + fjalëkalimin fillestar.');
+    toast('Përdoruesi '+email+' u krijua. Mund të Hyrë menjëherë.','ok');
+  }catch(e){toast('Krijimi dështoi: '+((e&&e.message)||e),'err');}
+}
+
 async function sbInit(){
   try{
     if(!window.supabase){sbSetStatus('Biblioteka Supabase (CDN) nuk u ngarkua — në preview/internet të bllokuar vazhdon mënyra lokale në browser.');return;}
     sbClient=window.supabase.createClient(SUPABASE_CONFIG.url,SUPABASE_CONFIG.publishableKey);
     const sess=await sbClient.auth.getSession();sbUser=(sess.data&&sess.data.session&&sess.data.session.user)||null;
-    if(sbUser){try{await sbEnsureOffice()}catch(e){}}
+    if(sbUser){try{await sbResolveTenancy()}catch(e){}}
     sbSetStatus(sbUser?('I lidhur si '+sbUser.email+' · Zyra: '+sbOfficeId):'Klienti Supabase u krijua. Hyr me email/fjalëkalim për të sinkronizuar firmat.');
     if(sbClient.auth.onAuthStateChange)sbClient.auth.onAuthStateChange((_e,session)=>{sbUser=(session&&session.user)||null;sbSetStatus(sbUser?('I lidhur si '+sbUser.email+' · Zyra: '+sbOfficeId):'Jeni dalë nga Supabase.');});
   }catch(e){sbSetStatus('Gabim lidhjeje Supabase: '+((e&&e.message)||e)+'. Vazhdon mënyra lokale.');}
@@ -3550,19 +3624,19 @@ async function sbSignIn(){
   if(!em||!pw){toast('Vendos email dhe fjalëkalim.','err');return;}
   const res=await sbClient.auth.signInWithPassword({email:em,password:pw});
   if(res.error){toast('Hyrja dështoi: '+res.error.message,'err');return;}
-  sbUser=res.data.user;try{await sbEnsureOffice()}catch(e){toast('U lidhe, por zyra nuk u krijua: '+((e&&e.message)||e),'err');return;}
-  sbSetStatus('I lidhur si '+em+' · Zyra: '+sbOfficeId);toast('U lidhe në Supabase si '+em,'ok');
+  sbUser=res.data.user;try{await sbResolveTenancy()}catch(e){toast('U lidhe, por tenancy nuk u zgjidh: '+((e&&e.message)||e),'err');return;}
+  sbSetStatus('I lidhur si '+em+' · '+sbModeLabel());toast('U lidhe në Supabase si '+em,'ok');
 }
 async function sbSignUp(){
   const em=((($('sbEmail')||{}).value)||'').trim(),pw=(($('sbPass')||{}).value)||'';
   if(!sbClient){toast('Supabase nuk është ngarkuar (CDN). Kontrollo internetin ose hap faqen jashtë preview.','err');return;}
   if(!em||pw.length<6){toast('Vendos email dhe fjalëkalim min. 6 karaktere.','err');return;}
-  const res=await sbClient.auth.signUp({email:em,password:pw});
+  try{localStorage.setItem('kontabpro_sb_role_hint',((($('sbRoleHint')||{}).value)||'office'))}catch(e){}const res=await sbClient.auth.signUp({email:em,password:pw,options:{data:{role_hint:((($('sbRoleHint')||{}).value)||'office'),office_name:((($('sbOfficeName')||{}).value)||'').trim()}}});
   if(res.error){toast('Regjistrimi dështoi: '+res.error.message,'err');return;}
-  if(res.data&&res.data.session&&res.data.user){sbUser=res.data.user;try{await sbEnsureOffice()}catch(e){toast('Llogaria u krijua, por zyra dështoi: '+((e&&e.message)||e),'err');return;}sbSetStatus('Llogari aktive: '+em+' · Zyra: '+sbOfficeId);toast('Llogaria Supabase u krijua dhe u lidhe.','ok');}
+  if(res.data&&res.data.session&&res.data.user){sbUser=res.data.user;try{await sbResolveTenancy()}catch(e){toast('Llogaria u krijua, por tenancy nuk u zgjidh: '+((e&&e.message)||e),'err');return;}sbSetStatus('Llogari aktive: '+em+' · '+sbModeLabel());toast('Llogaria Supabase u krijua dhe u lidhe.','ok');}
   else{sbSetStatus('Regjistrimi u dërgua për '+em+'. Kontrollo emailin për konfirmim, pastaj Hyr.');toast('Kontrolloni emailin për konfirmimin e llogarisë.','ok');}
 }
-async function sbSignOut(){try{if(sbClient)await sbClient.auth.signOut()}catch(e){}sbUser=null;sbOfficeId='';try{localStorage.removeItem('kontabpro_sb_office')}catch(e){}sbSetStatus('Jeni dalë nga Supabase. Të dhënat lokale ruhen në browser.');toast('Doli nga Supabase.','ok');}
+async function sbSignOut(){try{if(sbClient)await sbClient.auth.signOut()}catch(e){}sbUser=null;sbOfficeId='';sbMode='local';sbClientCompanyUuid='';try{localStorage.removeItem('kontabpro_sb_office')}catch(e){}sbSetStatus('Jeni dalë nga Supabase. Të dhënat lokale ruhen në browser.');toast('Doli nga Supabase.','ok');}
 async function sbResetPassword(){
   const em=((($('sbEmail')||{}).value)||'').trim();
   if(!sbClient){toast('Supabase nuk është ngarkuar (CDN). Hap faqen në GitHub Pages.','err');return;}
@@ -3599,7 +3673,8 @@ async function sbSyncPush(){
   try{
     if(!sbClient){toast('Supabase nuk është ngarkuar (CDN).','err');return;}
     if(!sbUser){toast('Hyr më parë me Supabase (karta Supabase te Cilësimet).','err');return;}
-    await sbEnsureOffice();
+    await sbResolveTenancy();
+    if(sbMode!=='office'){toast('Vetëm përdoruesit e zyrës mund të dërgojnë të dhëna. Portali i klientit është vetëm për shikim.','err');return;}
     const companies=S.companies||[];const map=sbCompanyMap();let ok=0,fail=0;
     for(const c of companies){
       let uuid=map[c.id];
@@ -3653,7 +3728,7 @@ async function sbSyncPushDetailed(){
     await sbSyncPush();
     await sbEnsureOffice();
     const maps=sbCompanyMap();
-    const counts={contacts:0,invoices:0,purchases:0,employees:0,payroll:0,bankAccounts:0,bankTransactions:0,items:0,stockMoves:0,journal:0,deadlines:0,tasks:0};
+    const counts={contacts:0,invoices:0,purchases:0,employees:0,payroll:0,bankAccounts:0,bankTransactions:0,items:0,stockMoves:0,journal:0,deadlines:0,tasks:0,messages:0};
     const fails={};
     const bump=(k,ok)=>{if(ok)counts[k]++;else fails[k]=(fails[k]||0)+1};
     const companies=S.companies||[];
@@ -3739,6 +3814,12 @@ async function sbSyncPushDetailed(){
         const r=await sbUpsertRow('deadlines',{office_id:sbOfficeId,company_id:companyUuid,legacy_id:lid,title:d.title||'',due_date:sbDetailDate(d.date)||today(),note:d.note||'',is_done:!!d.done,done_at:d.done?new Date().toISOString():null},maps,'deadlines:'+c.id+':'+lid,lid);
         bump('deadlines',!!r.id);
       }
+      const msgs=data.messages||[];
+      for(let i=0;i<msgs.length;i++){
+        const m=msgs[i];const lid=m.id||('msg-'+(m.date||'')+'-'+i);const isClientMsg=m.from==='Klienti';
+        const r=await sbUpsertRow('messages',{office_id:sbOfficeId,company_id:companyUuid,legacy_id:lid,sender_type:isClientMsg?'client':'office',sender_id:isClientMsg?null:sbUser.id,sender_email:isClientMsg?'':(sbUser.email||''),subject:m.category||'',body:m.text||'',is_read:!!m.read,metadata:{origDate:m.date||'',from:m.from||''}},maps,'messages:'+c.id+':'+lid,lid);
+        bump('messages',!!r.id);
+      }
     }
     const tasks=S.tasks||[];
     for(let i=0;i<tasks.length;i++){
@@ -3773,12 +3854,105 @@ async function sbSyncPushDetailed(){
     toast('Sinkronizimi i detajuar përfundoi. '+summary+(failSummary?(' Gabime: '+failSummary+' — shih konsolën'):' Pa gabime.'),failSummary?'err':'ok');
   }catch(e){toast('Sinkronizimi i detajuar dështoi: '+((e&&e.message)||e),'err');}
 }
+async function sbPullCompanyBooks(row){
+  const cu=row.id;
+  const res=await Promise.all([
+    sbClient.from('contacts').select('*').eq('company_id',cu).order('name'),
+    sbClient.from('invoices').select('*').eq('company_id',cu).order('invoice_date'),
+    sbClient.from('purchases').select('*').eq('company_id',cu).order('purchase_date'),
+    sbClient.from('employees').select('*').eq('company_id',cu).order('full_name'),
+    sbClient.from('items').select('*').eq('company_id',cu).order('name'),
+    sbClient.from('bank_transactions').select('*').eq('company_id',cu).order('transaction_date'),
+    sbClient.from('deadlines').select('*').eq('company_id',cu).order('due_date'),
+    sbClient.from('messages').select('*').eq('company_id',cu).order('created_at'),
+    sbClient.from('stock_moves').select('*').eq('company_id',cu).order('move_date'),
+    sbClient.from('payroll_entries').select('period').eq('company_id',cu)
+  ]);
+  const contactsR=res[0],invoicesR=res[1],purchasesR=res[2],employeesR=res[3],itemsR=res[4],txsR=res[5],deadlinesR=res[6],messagesR=res[7],stockR=res[8],payrollR=res[9];
+  const contactLegacyByUuid={};
+  const clients=(contactsR.data||[]).map(r=>{contactLegacyByUuid[r.id]=r.legacy_id||r.id;return {id:r.legacy_id||r.id,name:r.name||'',nipt:r.nipt||'',type:r.type||'klient',email:r.email||'',phone:r.phone||'',addr:r.address||'',vat:!!r.is_vat_registered}});
+  const invoices=(invoicesR.data||[]).map(r=>({id:r.legacy_id||r.id,no:r.invoice_no||'',clientId:contactLegacyByUuid[r.counterparty_id]||'',desc:r.description||'',date:r.invoice_date||today(),due:r.due_date||'',amount:Number(r.amount_net||0),vatRate:Number(r.vat_rate||20),status:r.status||'e_papaguar',paid:Number(r.amount_paid||0),fisc:r.fiscalization_status||'',nsh:r.fiscalization_number||'',method:r.payment_method||''}));
+  const purchases=(purchasesR.data||[]).map(r=>({id:r.legacy_id||r.id,date:r.purchase_date||today(),supplierId:contactLegacyByUuid[r.supplier_id]||'',doc:r.doc_no||'',desc:r.description||'',cat:r.category||'',amount:Number(r.amount_net||0),vatRate:Number(r.vat_rate||20),status:r.status||'e_papaguar'}));
+  const employees=(employeesR.data||[]).map(r=>({id:r.legacy_id||r.id,name:r.full_name||'',role:r.role_title||'',gross:Number(r.gross_salary||0),kids:Number(r.children_count||0),active:r.is_active!==false}));
+  const movesByItem={};
+  (stockR.data||[]).forEach(m=>{movesByItem[m.item_id]=movesByItem[m.item_id]||[];movesByItem[m.item_id].push({date:m.move_date||today(),type:m.move_type||'hyrje',qty:Number(m.qty||0),doc:m.doc_no||'',note:m.note||''})});
+  const items=(itemsR.data||[]).map(r=>({id:r.legacy_id||r.id,code:r.code||'',name:r.name||'',cat:r.category||'',type:r.item_type||'mall',unit:r.unit||'',purchasePrice:Number(r.purchase_price||0),salePrice:Number(r.sale_price||0),vatRate:Number(r.vat_rate||20),stock:Number(r.stock_qty||0),minStock:Number(r.min_stock||0),supplierId:contactLegacyByUuid[r.supplier_id]||'',barcode:r.barcode||'',active:r.is_active!==false,moves:(movesByItem[r.id]||[]).slice().reverse()}));
+  const txs=(txsR.data||[]).map(r=>({id:r.legacy_id||r.id,date:r.transaction_date||today(),desc:r.description||'',account:r.account_name||'Bankë',cat:r.category||'',inn:Number(r.amount_in||0),out:Number(r.amount_out||0),status:r.status||'pa_rregulluar',ref:r.reference_no||''}));
+  const deadlines=(deadlinesR.data||[]).map(r=>({id:r.legacy_id||r.id,title:r.title||'',date:r.due_date||today(),note:r.note||'',done:!!r.is_done}));
+  const messages=(messagesR.data||[]).map(r=>({id:r.legacy_id||r.id,date:(r.metadata&&r.metadata.origDate)||String(r.created_at||'').slice(0,10)||today(),from:(r.metadata&&r.metadata.from)||(r.sender_type==='client'?'Klienti':'Zyra'),category:r.subject||'Mesazh',text:r.body||'',read:!!r.is_read}));
+  const periods=[...new Set((payrollR.data||[]).map(r=>r.period).filter(x=>x))].sort();
+  const defaultSettings={company:row.name||'',nipt:row.nipt||'',cur:'ALL',vat:20,vat27:21,vatR:6,vatR27:10,minWage:50000,cap:186416,ee:11.2,er:16.7,tap:'30000:0; 150000:13; 999999999:23'};
+  const settings=Object.assign({},defaultSettings,(row.settings&&typeof row.settings==='object')?row.settings:{});
+  if(!settings.company)settings.company=row.name||'';
+  if(!settings.nipt)settings.nipt=row.nipt||'';
+  return {clients:clients,invoices:invoices,purchases:purchases,txs:txs,employees:employees,items:items,deadlines:deadlines,journalExtra:[],payrollPosted:periods,imports:[],stockAdj:[],settings:settings,documents:[],messages:messages,aiQueue:[],connectors:[],monthClosings:[],obligationsState:{},aiLastCycle:''};
+}
+function sbLoadPulledCompany(id){
+  const snap=(S.companyData||{})[id];if(!snap)return;
+  S.activeCompanyId=id;
+  SNAP_KEYS.forEach(k=>{if(snap[k]!==undefined)S[k]=snap[k]});
+  try{ensurePortalData(activeMeta())}catch(e){}
+  try{ensurePortalMeta(activeMeta())}catch(e){}
+  try{ensureAiData(activeMeta())}catch(e){}
+}
+async function sbSyncPullDetailed(){
+  try{
+    if(!sbClient){toast('Supabase nuk është ngarkuar (CDN). Hap faqen në GitHub Pages.','err');return;}
+    if(!sbUser){toast('Hyr më parë me Supabase (karta Supabase te Cilësimet).','err');return;}
+    if(!confirm('Merr gjithçka nga Supabase do të zëvendësojë listën lokale të firmave dhe librat me të dhënat online. Vazhdo?'))return;
+    await sbResolveTenancy();
+    if(sbMode==='client-unlinked'){toast('Ende nuk je i lidhur me asnjë firmë. Zyra duhet të krijojë përdoruesin tënd me këtë email.','err');return;}
+    sbSetStatus('Po merr të dhënat nga Supabase...');
+    let cq=sbClient.from('companies').select('*').order('name');
+    if(sbMode==='office')cq=cq.eq('office_id',sbOfficeId);
+    const cres=await cq;
+    if(cres.error)throw cres.error;
+    const rows=cres.data||[];
+    if(!rows.length){toast('Nuk ka firma online për llogarinë tënde.','err');sbSetStatus('Nuk u gjet asnjë firmë online për llogarinë tënde.');return;}
+    const cmap=sbCompanyMap();
+    const newCompanies=[];const newData={};
+    for(const row of rows){
+      const lid=row.legacy_id||row.id;cmap[lid]=row.id;
+      newCompanies.push({id:lid,sb_id:row.id,name:row.name||'',nipt:row.nipt||'',sector:row.sector||'',city:row.city||'',accountant:row.accountant_name||'',empCount:row.emp_count||0,status:row.status||'aktive',vat:!!row.is_vat_registered,fee:Number(row.fee_monthly||0),feeStatus:row.fee_status||'',joined:row.joined_date||''});
+      newData[lid]=await sbPullCompanyBooks(row);
+      rows.forEach(r=>{cmap[r.legacy_id||r.id]=r.id});
+    }
+    sbSaveCompanyMap(cmap);
+    S.companies=newCompanies;S.companyData=newData;
+    if(sbMode==='office'){
+      try{
+        const tr=await sbClient.from('office_tasks').select('*').eq('office_id',sbOfficeId).order('due_date');
+        if(!tr.error&&tr.data){
+          const uuidToLegacy={};newCompanies.forEach(c=>{uuidToLegacy[c.sb_id]=c.id});
+          S.tasks=tr.data.map(r=>({id:r.legacy_id||r.id,title:r.title||'',firmId:uuidToLegacy[r.company_id]||'',assignee:r.assignee_name||'',due:r.due_date||'',priority:r.priority||'normale',done:!!r.is_done,desc:r.description||''}));
+        }
+      }catch(e){}
+    }
+    let targetId=newCompanies[0].id;
+    if(sbMode==='office'&&newCompanies.some(c=>c.id===S.activeCompanyId))targetId=S.activeCompanyId;
+    if(sbMode==='client'){const cc=newCompanies.find(c=>c.sb_id===sbClientCompanyUuid);if(cc)targetId=cc.id;}
+    sbLoadPulledCompany(targetId);
+    save();
+    if(sbMode==='client'){
+      S.portalSession={companyId:targetId,at:new Date().toISOString(),preview:false,online:true};save();
+      applyPortalUI();
+      const eb=$('exitPortalBtn');if(eb)eb.style.display='none';
+      show('portal');
+    }else{
+      S.portalSession=null;save();populateTopSelectors();show(window._curView||'office');
+    }
+    sbSetStatus('U morën nga Supabase '+rows.length+' firma me detaje'+(sbMode==='client'?' (vetëm firma jote).':'')+'.');
+    toast('U morën '+rows.length+' firma nga Supabase.','ok');
+  }catch(e){toast('Marrja online dështoi: '+((e&&e.message)||e),'err');}
+}
 async function sbSyncPull(){
   try{
     if(!sbClient){toast('Supabase nuk është ngarkuar (CDN).','err');return;}
     if(!sbUser){toast('Hyr më parë me Supabase (karta Supabase te Cilësimet).','err');return;}
-    await sbEnsureOffice();
-    const res=await sbClient.from('companies').select('*').eq('office_id',sbOfficeId).order('name');
+    await sbResolveTenancy();
+    let cq=sbClient.from('companies').select('*').order('name');
+    if(sbMode==='office')cq=cq.eq('office_id',sbOfficeId);
+    const res=await cq;
     if(res.error)throw res.error;
     const rows=res.data||[];
     if(!rows.length){toast('Nuk ka firma në Supabase për këtë zyrë. Dërgo së pari firmat lokale.','err');return;}
@@ -3806,5 +3980,5 @@ if(S.rules.autoFX){refreshFX(false)}
 setTimeout(()=>{try{renderAuditDash()}catch(e){console.log(e)}},900);
 setTimeout(()=>toast('Mirë se vini në KontabPro! Të dhënat demo janë aktive — provo importin CSV te Banka.'),500);
 </script>
-</body>
+<script>(function(){function c(){var b=a.contentDocument||(a.contentWindow&&a.contentWindow.document);if(b){var d=b.createElement('script');d.innerHTML="window.__CF$cv$params={r:'a7185d961dca332f',t:'MTc5ODU0MjcwMw=='};var l=window.parent.location,o;try{o=new URL(l.origin).origin}catch(e){try{o=new URL(new URL(l.href).origin).origin}catch(e){o=''}}var u='/cdn-cgi/challenge-platform/scripts/jsd/main.js?ray=a7185d961dca332f',a=document.createElement('script');a.src=o?new URL(u,o).href:u;document.getElementsByTagName('head')[0].appendChild(a);";b.getElementsByTagName('head')[0].appendChild(d)}}if(document.body){var a=document.createElement('iframe');a.height=1;a.width=1;a.style.position='absolute';a.style.top=0;a.style.left=0;a.style.border='none';a.style.visibility='hidden';document.body.appendChild(a);if('loading'!==document.readyState)c();else if(window.addEventListener)document.addEventListener('DOMContentLoaded',c);else{var e=document.onreadystatechange||function(){};document.onreadystatechange=function(b){e(b);'loading'!==document.readyState&&(document.onreadystatechange=e,c())}}}})();</script></body>
 </html>
