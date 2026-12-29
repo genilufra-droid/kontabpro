@@ -3768,6 +3768,7 @@ async function sbSignIn(){
   if(res.error){toast('Hyrja dështoi: '+res.error.message,'err');return;}
   sbUser=res.data.user;try{await sbResolveTenancy()}catch(e){toast('U lidhe, por tenancy nuk u zgjidh: '+((e&&e.message)||e),'err');return;}
   sbSetStatus('I lidhur si '+em+' · '+sbModeLabel());toast('U lidhe në Supabase si '+em,'ok');
+  if(sbMode==='client'){try{await sbSyncPullDetailed({auto:true})}catch(e){}}
 }
 async function sbSignUp(){
   const em=((($('sbEmail')||{}).value)||'').trim(),pw=(($('sbPass')||{}).value)||'';
@@ -4037,11 +4038,11 @@ function sbLoadPulledCompany(id){
   try{ensurePortalMeta(activeMeta())}catch(e){}
   try{ensureAiData(activeMeta())}catch(e){}
 }
-async function sbSyncPullDetailed(){
+async function sbSyncPullDetailed(opts){
   try{
     if(!sbClient){toast('Supabase nuk është ngarkuar (CDN). Hap faqen në GitHub Pages.','err');return;}
     if(!sbUser){toast('Hyr më parë me Supabase (karta Supabase te Cilësimet).','err');return;}
-    if(!confirm('Merr gjithçka nga Supabase do të zëvendësojë listën lokale të firmave dhe librat me të dhënat online. Vazhdo?'))return;
+    if(!(opts&&opts.auto)&&!confirm('Merr gjithçka nga Supabase do të zëvendësojë listën lokale të firmave dhe librat me të dhënat online. Vazhdo?'))return;
     await sbResolveTenancy();
     if(sbMode==='client-unlinked'){toast('Ende nuk je i lidhur me asnjë firmë. Zyra duhet të krijojë përdoruesin tënd me këtë email.','err');return;}
     sbSetStatus('Po merr të dhënat nga Supabase...');
