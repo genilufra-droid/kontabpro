@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>KontabPro v8 — Zyra e Kontabilitetit (100 Firma) | Supabase + Prototip lokal</title>
+<title>KontabPro — Kontabilitet</title>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
 <style>
 :root{--navy:#0f2040;--navy2:#162d57;--teal:#0ea5a4;--teal2:#0b7c7b;--bg:#eef2f7;--card:#fff;--txt:#16233b;--mut:#6b7a90;--line:#dde5ef;--green:#12805c;--red:#c0392b;--amber:#b7791f;--blue:#2563eb;--radius:14px;--shadow:0 4px 18px rgba(15,32,64,.07)}
@@ -170,12 +170,42 @@ pre.payload{background:#0b1830;color:#a9c3ea;border-radius:12px;padding:14px;fon
 .narr{background:#f4f8fb;border:1px solid var(--line);border-radius:12px;padding:14px 16px;line-height:1.65;font-size:13.5px}
 
 </style>
+
+<style id="simple-ui">
+/* === Dizajn i thjeshte: menu majtas + permbajtje, pa kuti teperta === */
+:root{--navy:#111827;--navy2:#1f2937;--teal:#0f766e;--teal2:#115e59;--bg:#f7f7f6;--line:#e5e4e0;--radius:8px;--shadow:none}
+body{background:var(--bg);font-size:13.5px}
+.side{background:#fff;color:#4b5563;border-right:1px solid var(--line);width:212px;flex-basis:212px}
+.logo{padding:16px 16px 12px;border-bottom:1px solid var(--line)}
+.logo b{color:#111827;font-size:17px}.logo small{color:#9ca3af}
+.nav{padding:10px}
+.nav button{color:#4b5563;padding:8px 10px;border-radius:7px;font-size:13px;margin-bottom:1px}
+.nav button:hover{background:#f3f4f0;color:#111827}
+.nav button.on{background:#111827;color:#fff}
+.nav .ic{display:none}
+.nav .bdg{background:#dc2626}
+.sidefoot{display:none}
+.top{padding:10px 20px;gap:10px}
+.top h1{font-size:16px;font-weight:650}
+.top .sub{display:none}
+.top .search input{border-radius:7px;background:#f7f7f6}
+.content{padding:18px 20px 48px}
+.card,.kpi{box-shadow:none;border-radius:8px}
+.kpi{padding:13px 15px}.kpi .vl{font-size:19px}
+.btn{border-radius:7px;padding:8px 13px}
+.btn.ghost{background:#fff}
+input,select,textarea{border-radius:7px}
+.toolbar .mut,.alert.a-amber,.alert.a-blue,.alert.a-green,#v-settings .alert{display:none}
+.card .bd>p.mut.small{margin-top:0}
+h2{font-size:17px}
+@media(max-width:1050px){.side{width:60px;flex-basis:60px}}
+</style>
 </head>
 <body>
 <div class="layout">
   <!-- SIDEBAR -->
   <aside class="side">
-    <div class="logo"><b>Kontab<span>Pro</span></b><small>Zyra e Kontabilitetit · v8.0 Supabase</small></div>
+    <div class="logo"><b>Kontab<span>Pro</span></b><small>Kontabilitet</small></div>
     <nav class="nav" id="nav">
       <button data-v="office"><span class="ic">🏢</span><span class="lb2">Zyra — 100 Firma</span><span class="bdg" id="bdgOffice"></span></button>
       <button data-v="dash" class="on"><span class="ic">▦</span><span class="lb2">Paneli</span></button>
@@ -219,14 +249,12 @@ pre.payload{background:#0b1830;color:#a9c3ea;border-radius:12px;padding:14px;fon
     <div class="top">
       <div><h1 id="pageTitle">Paneli</h1><div class="sub" id="pageSub">Përmbledhje e biznesit</div></div>
       <div class="search"><span class="si">⌕</span><input id="globalSearch" placeholder="Kërko klient, faturë, NIPT, punonjës… (Enter)"></div>
-      <span class="chip" id="fxChip"><span class="dot" id="fxDot"></span><span id="fxTxt">Kursi: kliko API</span></span>
-      <button class="btn ghost sm" onclick="refreshFX(true)">⟳ Kursi live</button>
+      
       <div id="companySelectWrap"><label style="margin-bottom:2px">Firma aktive</label><select id="companySelect" style="width:250px" onchange="switchCompany(this.value)"></select></div>
-      <div id="userSelectWrap"><label style="margin-bottom:2px">Përdoruesi</label><select id="userSelect" style="width:185px" onchange="setUser(this.value)"></select></div>
-      <span class="chip" id="roleLabel">admin</span>
+      <span id="fxTxt" style="display:none"></span><span id="fxDot" style="display:none"></span><select id="userSelect" style="display:none" onchange="setUser(this.value)"></select><span id="roleLabel" style="display:none">admin</span>
       <span class="chip" id="portalChip" style="display:none">🌐 <span id="portalChipTxt"></span></span>
       <button class="btn ghost sm" id="exitPortalBtn" style="display:none" onclick="exitPortal()">Dil nga portali</button>
-      <div class="avatar" title="Lala — Kontabilist">L</div>
+      
     </div>
     <div class="content">
 
@@ -420,7 +448,7 @@ pre.payload{background:#0b1830;color:#a9c3ea;border-radius:12px;padding:14px;fon
 
     <!-- ===== SETTINGS ===== -->
     <section class="view" id="v-settings">
-      <div class="toolbar"><div><h2 style="margin:0 0 3px">Cilësimet</h2><div class="mut small">Normat tatimore janë të modifikueshme — në prodhim përditësohen me ligjin në fuqi.</div></div></div>
+      <div class="toolbar"><div><h2 style="margin:0 0 3px">Cilësimet</h2></div></div>
       <div class="grid2">
         <div class="card"><div class="hd"><h3>Biznesi</h3></div><div class="bd">
           <div class="frow"><div><label>Emri i biznesit</label><input id="setCompany" value="Studio Demo sh.p.k."></div><div><label>NIPT</label><input id="setNipt" value="L12345678A"></div></div>
@@ -434,47 +462,32 @@ pre.payload{background:#0b1830;color:#a9c3ea;border-radius:12px;padding:14px;fon
           <div class="frow"><div><label>Kontrib. punonjës %</label><input type="number" id="setEE" value="11.2" step="0.1"></div><div><label>Kontrib. punëdhënës %</label><input type="number" id="setER" value="16.7" step="0.1"></div></div>
           <label>Fashat e TAP-it (format: kufiri-max:norma%, ndahen me ; )</label>
           <input id="setTap" value="30000:0; 150000:13; 999999999:23" style="margin-bottom:6px">
-          <p class="mut small">Shembull: <code>30000:0; 150000:13; 999999999:23</code> = 0% deri 30.000, 13% deri 150.000, 23% mbi.</p>
-          <button class="btn sm" onclick="saveSettings()">Ruaj normat</button></div></div>
+                    <button class="btn sm" onclick="saveSettings()">Ruaj normat</button></div></div>
       </div>
-      <div class="card" style="border-left:4px solid var(--teal)"><div class="hd"><h3>☁️ Supabase — lidhje cloud (live)</h3><div class="sp"></div><span class="tag t-green" id="sbStatusTag">Lokal (offline)</span></div><div class="bd">
-        <p class="mut small" style="margin-top:0">Projekti Supabase <b>KontabPro</b> (<code>fnyfbwyifulayaawixvn</code>, eu-central-1) · 19 tabela · RLS aktiv për 100 firmat. Hyrja bëhet me <b>Supabase Auth</b> (email + fjalëkalim). Pa hyrje, aplikacioni vazhdon normalisht me të dhënat lokale në browser. Çelësi i përdorur është <b>publishable</b> (i sigurt për browser, i mbrojtur nga RLS) — kurrë çelësi sekret/service_role në frontend.</p>
-        <div class="frow"><div><label>Email</label><input id="sbEmail" type="email" placeholder="p.sh. zyara@firma.al" autocomplete="username"></div><div><label>Fjalëkalimi</label><input id="sbPass" type="password" placeholder="Fjalëkalimi Supabase" autocomplete="current-password"></div></div>
+      <div class="card" style="border-left:4px solid var(--teal)"><div class="hd"><h3>Llogaria &amp; sinkronizimi</h3><div class="sp"></div><span class="tag t-green" id="sbStatusTag">Lokal (offline)</span></div><div class="bd">
+                <div class="frow"><div><label>Email</label><input id="sbEmail" type="email" placeholder="p.sh. zyara@firma.al" autocomplete="username"></div><div><label>Fjalëkalimi</label><input id="sbPass" type="password" placeholder="Fjalëkalimi Supabase" autocomplete="current-password"></div></div>
         <div class="frow" style="margin-top:8px"><div><label>Emri i zyrës (vetëm për llogari të re zyre)</label><input id="sbOfficeName" placeholder="p.sh. Studio KontabPro sh.p.k."></div><div><label>Lloji i llogarisë</label><select id="sbRoleHint"><option value="office">Zyrë kontabiliteti (stafi)</option><option value="client">Klient — portal i firmës</option></select></div></div>
         <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px">
           <button class="btn sm" onclick="sbSignIn()">Hyr me Supabase</button>
           <button class="btn ghost sm" onclick="sbSignUp()">Krijo llogari</button>
           <button class="btn ghost sm" onclick="sbSignOut()">Dil</button>
           <button class="btn ghost sm" onclick="sbResetPassword()">Rivendos fjalëkalimin (email)</button>
-          <button class="btn ghost sm" onclick="sbTestConnection()">Testo lidhjen</button>
-        </div>
-        <div class="frow" style="margin-top:8px"><div><label>Fjalëkalimi i ri (vetëm pas klikimit të linkut të rivendosjes nga email-i)</label><input id="sbNewPass" type="password" placeholder="Fjalëkalimi i ri (min. 6 karaktere)" autocomplete="new-password"></div><div style="display:flex;align-items:flex-end"><button class="btn ghost sm" onclick="sbUpdatePassword()">Vendos fjalëkalimin e ri</button></div></div>
+                  </div>
+        <div class="frow" id="sbNewPassRow" style="margin-top:8px;display:none"><div><label>Fjalëkalimi i ri</label><input id="sbNewPass" type="password" placeholder="Fjalëkalimi i ri (min. 6 karaktere)" autocomplete="new-password"></div><div style="display:flex;align-items:flex-end"><button class="btn ghost sm" onclick="sbUpdatePassword()">Vendos fjalëkalimin e ri</button></div></div>
         <div class="frow" style="margin-top:10px"><div><label>Email i përdoruesit të ri</label><input id="sbNewUserEmail" type="email" placeholder="klienti@firma.al"></div><div><label>Fjalëkalimi fillestar (min. 6)</label><input id="sbNewUserPass" type="password" placeholder="Ruaje dhe dorëzoja klientit" autocomplete="new-password"></div></div>
         <div class="frow" style="margin-top:8px"><div><label>Lloji i përdoruesit</label><select id="sbNewUserRole"><option value="client_owner">Klient — pronar i firmës aktive</option><option value="client_viewer">Klient — vetëm shikim</option><option value="accountant">Kontabilist i zyrës</option><option value="assistant">Asistent i zyrës</option><option value="viewer">Zyrë — vetëm shikim</option></select></div><div style="display:flex;align-items:flex-end"><button class="btn sm" onclick="sbAdminCreateUser()">➕ Krijo përdorues (email + fjalëkalim)</button></div></div>
-        <p class="mut small" style="margin:6px 0 0">Përdoruesi krijohet <b>drejtpërdrejt i konfirmuar</b> (pa ftesë dhe pa email konfirmimi) dhe mund të Hyrë menjëherë. Dorëzoja kredencialet klientit në mënyrë të sigurt.</p>
-        <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px">
-          <button class="btn sm" onclick="sbSyncPush()">⬆ Dërgo firmat në Supabase</button>
-          <button class="btn" style="background:var(--teal)" onclick="sbSyncPushDetailed()" title="Dërgon në Supabase, rresht pas rreshti: klientë/furnitorë, fatura, blerje, punonjës, paga (firma aktive), banka, artikuj/stok, ditar (firma aktive), afate dhe detyra">⬆ Dërgo detajet (fatura, klientë, paga...)</button>
-          <button class="btn ghost sm" onclick="sbSyncPull()">⬇ Merr firmat nga Supabase</button>
-          <button class="btn ghost sm" onclick="sbSyncPullDetailed()" title="Zëvendëson të dhënat lokale me ato online nga Supabase (detajet e plota). Klientët marrin vetëm firmën e tyre.">⬇ Merr gjithçka nga Supabase (online)</button>
+                <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px">
+                    <button class="btn" style="background:var(--teal)" onclick="sbSyncPushDetailed()" title="Dërgon në Supabase, rresht pas rreshti: klientë/furnitorë, fatura, blerje, punonjës, paga (firma aktive), banka, artikuj/stok, ditar (firma aktive), afate dhe detyra">⬆ Dërgo gjithçka në Supabase</button>
+                    <button class="btn ghost sm" onclick="sbSyncPullDetailed()" title="Zëvendëson të dhënat lokale me ato online nga Supabase (detajet e plota). Klientët marrin vetëm firmën e tyre.">⬇ Merr gjithçka nga Supabase</button>
         </div>
         <div class="small mut" id="sbStatus" style="margin-top:10px">Nuk është kryer lidhje ende.</div>
       </div></div>
       <div class="grid2">
-        <div class="card"><div class="hd"><h3>Të dhënat &amp; kopje sigurie</h3></div><div class="bd">
-          <p class="mut small" style="margin-top:0">Prototipi i ruan të dhënat në këtë browser (localStorage). Eksporto rregullisht një kopje JSON.</p>
-          <div style="display:flex;gap:9px;flex-wrap:wrap"><button class="btn sm" onclick="backupJSON()">⬇ Eksporto kopje (JSON)</button>
+        <div class="card"><div class="hd"><h3>Kopja e sigurisë</h3></div><div class="bd">
+                    <div style="display:flex;gap:9px;flex-wrap:wrap"><button class="btn sm" onclick="backupJSON()">⬇ Eksporto kopje (JSON)</button>
           <button class="btn ghost sm" onclick="document.getElementById('bkFile').click()">⬆ Rikthe nga kopja</button><input type="file" id="bkFile" accept=".json" style="display:none" onchange="restoreJSON(event)">
           <button class="btn danger sm" onclick="resetDemo()">Rivendos të dhënat demo</button></div></div></div>
-        <div class="card"><div class="hd"><h3>Rreth këtij prototipi</h3></div><div class="bd">
-          <dl class="kv">
-            <dt>Versioni</dt><dd>8.0 — Supabase (19 tabela + RLS + Auth) + sinkronizim firmash · fallback lokal në browser nëse nuk hyn në Supabase</dd>
-            <dt>Ruajtja</dt><dd>Supabase PostgreSQL (online) / localStorage (offline demo)</dd>
-            <dt>Fiskalizimi</dt><dd>Simulim demo (NIVF/NSLF) — prodhimi kërkon softuer të certifikuar DPT–AKSHI + certifikatë AKSHI</dd>
-            <dt>Kursi i këmbimit</dt><dd>API real (Frankfurter/ECB)</dd>
-            <dt>Hapat e ardhshëm</dt><dd>Backend + DB + login tenant, integrim me prodhues të certifikuar (p.sh. Bills.al API), certifikatë AKSHI, PSD2</dd>
-          </dl></div></div>
-      </div>
+              </div>
     </section>
 
 
@@ -3592,7 +3605,7 @@ async function sbAdminCreateUser(){
     if(pass.length<6){toast('Fjalëkalimi fillestar duhet min. 6 karaktere.','err');return;}
     const isClient=role.indexOf('client_')===0;
     const companyUuid=isClient?(sbCompanyMap()[S.activeCompanyId]||''):null;
-    if(isClient&&!companyUuid){toast('Firma aktive nuk është në Supabase ende — kliko së pari "Dërgo firmat në Supabase".','err');return;}
+    if(isClient&&!companyUuid){toast('Firma aktive nuk është në Supabase ende — kliko së pari "Dërgo gjithçka në Supabase".','err');return;}
     sbSetStatus('Po krijohet përdoruesi '+email+' ('+role+')...');
     const res=await sbClient.functions.invoke('create-user',{body:{email:email,password:pass,role:role,office_id:sbOfficeId,company_id:companyUuid}});
     if(res.error){
@@ -3637,7 +3650,7 @@ async function sbSignUp(){
   else{sbSetStatus('Regjistrimi u dërgua për '+em+'. Kontrollo emailin për konfirmim, pastaj Hyr.');toast('Kontrolloni emailin për konfirmimin e llogarisë.','ok');}
 }
 async function sbSignOut(){try{if(sbClient)await sbClient.auth.signOut()}catch(e){}sbUser=null;sbOfficeId='';sbMode='local';sbClientCompanyUuid='';try{localStorage.removeItem('kontabpro_sb_office')}catch(e){}sbSetStatus('Jeni dalë nga Supabase. Të dhënat lokale ruhen në browser.');toast('Doli nga Supabase.','ok');}
-async function sbResetPassword(){
+async function sbResetPassword(){var r=document.getElementById('sbNewPassRow');if(r)r.style.display='';
   const em=((($('sbEmail')||{}).value)||'').trim();
   if(!sbClient){toast('Supabase nuk është ngarkuar (CDN). Hap faqen në GitHub Pages.','err');return;}
   if(!em){toast('Vendos email-in lart së pari.','err');return;}
@@ -3980,5 +3993,5 @@ if(S.rules.autoFX){refreshFX(false)}
 setTimeout(()=>{try{renderAuditDash()}catch(e){console.log(e)}},900);
 setTimeout(()=>toast('Mirë se vini në KontabPro! Të dhënat demo janë aktive — provo importin CSV te Banka.'),500);
 </script>
-<script>(function(){function c(){var b=a.contentDocument||(a.contentWindow&&a.contentWindow.document);if(b){var d=b.createElement('script');d.innerHTML="window.__CF$cv$params={r:'a7185d961dca332f',t:'MTc5ODU0MjcwMw=='};var l=window.parent.location,o;try{o=new URL(l.origin).origin}catch(e){try{o=new URL(new URL(l.href).origin).origin}catch(e){o=''}}var u='/cdn-cgi/challenge-platform/scripts/jsd/main.js?ray=a7185d961dca332f',a=document.createElement('script');a.src=o?new URL(u,o).href:u;document.getElementsByTagName('head')[0].appendChild(a);";b.getElementsByTagName('head')[0].appendChild(d)}}if(document.body){var a=document.createElement('iframe');a.height=1;a.width=1;a.style.position='absolute';a.style.top=0;a.style.left=0;a.style.border='none';a.style.visibility='hidden';document.body.appendChild(a);if('loading'!==document.readyState)c();else if(window.addEventListener)document.addEventListener('DOMContentLoaded',c);else{var e=document.onreadystatechange||function(){};document.onreadystatechange=function(b){e(b);'loading'!==document.readyState&&(document.onreadystatechange=e,c())}}}})();</script></body>
+</body>
 </html>
