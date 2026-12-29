@@ -4158,8 +4158,8 @@ function client360(id){
   const txs=(S.txs||[]).filter(t=>{const d=String(t.desc||''); return (t.ref&&nos.includes(t.ref))||nos.some(n=>d.includes(n));}).sort((a,b)=>String(b.date).localeCompare(String(a.date)));
   const kv=[['Tipi',c.type==='klient'?'Klient':c.type==='furnitor'?'Furnitor':'Klient & furnitor'],['NIPT',c.nipt||'—'],['Email',c.email||'—'],['Telefoni',c.phone||'—'],['Adresa',c.addr||'—'],['Subjekt i TVSH-së',c.vat?'Po':'Jo'],['Total faturuar (shitje)',fmt(invTot)+' ALL'],['Paguar nga klienti',fmt(invPaid)+' ALL'],['Borxh i hapur',fmt(invDebt)+' ALL'],['Blerje nga furnitori',fmt(purTot)+' ALL'],['Blerje pa paguar',fmt(purOpen)+' ALL']];
   const tAging={name:'Aging i të arkëtueshmeve',rows:[['0–30 ditë','31–60 ditë','61–90 ditë','90+ ditë','Gjithsej'],[fmt(ag[0])+' ALL',fmt(ag[1])+' ALL',fmt(ag[2])+' ALL',fmt(ag[3])+' ALL',fmt(ag[0]+ag[1]+ag[2]+ag[3])+' ALL']]};
-  const tInv={name:'Faturat e shitjes ('+invs.length+')',rows:[['Nr.','Data','Afati','Përshkrimi','Pa TVSH','TVSH %','TVSH','Totali','Paguar','Mbetur','Statusi'],...invs.map(i=>[i.no,String(i.date||''),String(i.due||''),i.desc||'',fmt(i.amount),i.vatRate+'%',fmt(invVAT(i)),fmt(invTotal(i)),fmt(i.paid||0),fmt(Math.max(0,invTotal(i)-(i.paid||0))),i.status])]};
-  const tPur={name:'Faturat e blerjes ('+purs.length+')',rows:[['Data','Nr. dok','Përshkrimi','Kategoria','Pa TVSH','TVSH','Totali','Statusi'],...purs.map(p=>[String(p.date||''),p.doc||'',p.desc||'',p.cat||'',fmt(p.amount),fmt(purVAT(p)),fmt(p.amount+purVAT(p)),p.status])]};
+  const tInv={name:'Faturat e shitjes ('+invs.length+')',rows:[['Nr.','Data','Afati','Përshkrimi','Pa TVSH','TVSH %','TVSH','Totali','Paguar','Mbetur','Statusi'],...invs.map(i=>[i.no,String(i.date||''),String(i.due||''),i.desc||'',fmt(i.amount),i.vatRate+'%',fmt(invVAT(i)),fmt(invTotal(i)),fmt(i.paid||0),fmt(Math.max(0,invTotal(i)-(i.paid||0))),i.status])],refs:invs.map(i=>[{c:0,k:'inv',id:i.id}])};
+  const tPur={name:'Faturat e blerjes ('+purs.length+')',rows:[['Data','Nr. dok','Përshkrimi','Kategoria','Pa TVSH','TVSH','Totali','Statusi'],...purs.map(p=>[String(p.date||''),p.doc||'',p.desc||'',p.cat||'',fmt(p.amount),fmt(purVAT(p)),fmt(p.amount+purVAT(p)),p.status])],refs:purs.map(p=>[{c:1,k:'pur',id:p.id}])};
   const tTx={name:'Pagesat e lidhura ('+txs.length+')',rows:[['Data','Përshkrimi','Llogaria','Hyrje','Dalje','Referenca'],...txs.map(t=>[String(t.date||''),t.desc||'',t.account||'',fmt(t.inn||0),fmt(t.out||0),t.ref||''])]};
   return {kind:'klient',id,name:c.name,title:'Kartela e klientit — '+c.name,note:c.nipt?'NIPT '+c.nipt:'',kv,tables:[tAging,tInv,tPur,tTx],data:{klient:c,aging:{dit0_30:ag[0],dit31_60:ag[1],dit61_90:ag[2],dit90_plus:ag[3]},faturat_shitjes:invs,faturat_blerjes:purs,pagesat:txs}};
 }
@@ -4561,7 +4561,13 @@ function cardTabLabel(n){
 }
 function cardTableHtml(t){
   if(!t.rows||t.rows.length<2)return '<p class="mut small">Pa të dhëna.</p>';
-  return '<div style="overflow:auto;max-height:320px"><table><thead><tr>'+t.rows[0].map(h=>'<th>'+esc(h)+'</th>').join('')+'</tr></thead><tbody>'+t.rows.slice(1).map(r=>'<tr>'+r.map(c=>'<td>'+esc(c)+'</td>').join('')+'</tr>').join('')+'</tbody></table></div>';
+  const refs=t.refs||[];
+  const cell=(v,ri,ci)=>{
+    const rf=(refs[ri]||[]).find(x=>x.c===ci);
+    if(!rf)return esc(v);
+    return '<a href="#" style="color:#1d4ed8;font-weight:700;text-decoration:underline" onclick="openDoc(\''+rf.k+'\',\''+String(rf.id).replace(/'/g,'')+'\');return false">'+esc(v)+'</a>';
+  };
+  return '<div style="overflow:auto;max-height:320px"><table><thead><tr>'+t.rows[0].map(h=>'<th>'+esc(h)+'</th>').join('')+'</tr></thead><tbody>'+t.rows.slice(1).map((r,ri)=>'<tr>'+r.map((c,ci)=>'<td>'+cell(c,ri,ci)+'</td>').join('')+'</tr>').join('')+'</tbody></table></div>';
 }
 function cardTab(i){
   document.querySelectorAll('#mBody .cardsec').forEach((el,j)=>{el.style.display=(j===i)?'':'none'});
