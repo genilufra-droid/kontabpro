@@ -1,4 +1,4 @@
-# Patch: Pamja PDF e faturës si faqe A4 e vetme, e shkallëzuar që të përshtatet në ekran pa u prishur; kolona e vlerave gjithmonë e dukshme.
+# Patch: Kartela e furnitorit — analitikë e thjeshtë (blerjet sipas muajve, kategoria kryesore, pagesat e fundit) dhe tab Pagesat me shumën e paguar.
 import sys
 p = 'index.html'
 s = open(p, encoding='utf-8').read()
@@ -11,104 +11,58 @@ def rep(a, b):
     s = s.replace(a, b, 1)
 
 BLOCK = r"""
-/* ================= PAMJA PDF (A4) E FATURËS — IDENTIKE ME SELFCARE ================= */
-function fiscalDoc(kind,id){
-  const st=S.settings||{};
-  const o=kind==='inv'?S.invoices.find(x=>x.id===id):S.purchases.find(x=>x.id===id);
-  if(!o) return null;
-  const cInv=kind==='inv'?clientById(o.clientId):clientById(o.supplierId);
-  const comp={name:st.company||'—',addr:st.addr||'—',nui:st.nipt||'—'};
-  const part={name:cInv.name||'—',addr:cInv.addr||'—',nui:cInv.nipt||'—'};
-  const seller=kind==='inv'?comp:part;
-  const buyer=kind==='inv'?part:comp;
-  const no=kind==='inv'?(o.no||'—'):(o.doc||('BLERJE-'+(o.id||'').slice(0,5)));
-  const dt=o.date||today();
-  const dtime=dt+' '+(o.time||'12:00:00.0');
-  const op=st.operator||'Operator';
-  const place=st.placeCode||'AL-01';
-  const typeLbl=o.method==='arke'?'Faturë me para':'Faturë pa para';
-  const lines=docLines(kind,o);
-  const base=lines.reduce((s,l)=>s+l.base,0);
-  const vat=lines.reduce((s,l)=>s+l.base*l.rate/100,0);
-  const total=base+vat;
-  const nslf=o.nslf||o.ikf||(o.nsh?('NSLF-'+String(o.nsh).replace(/^NIVF-?/i,'')):'—');
-  const nivf=o.nsh||(o.fisc==='konfirmuar'?('NIVF-'+no):'—');
-  const rateLbl=lines[0].rate>0?(lines[0].rate+'%'):'Pa taksë';
-  const qtyF=v=>Number(v||0).toFixed(1);
-  const vatShow=v=>Number(v)?docMoney(v):'0';
-  const bd='border:1px solid #444';
-  const vEsc=v=>esc(v).replace(/\n/g,'<br>');
-  const metaRow=(l,v,mb)=>'<div style="display:flex;margin-bottom:'+(mb==null?9.5:mb)+'pt;line-height:11pt"><div style="width:237pt;flex:none">'+l+'</div><div style="flex:1;min-width:0">'+vEsc(v)+'</div></div>';
-  const rows=lines.map(l=>{const v=l.base*l.rate/100;
-    return '<tr>'+
-      '<td style="'+bd+';padding:2px 6px;text-align:left;height:20pt">'+esc(l.desc)+'</td>'+
-      '<td style="'+bd+';padding:2px 6px;text-align:center">'+esc(l.unit)+'</td>'+
-      '<td style="'+bd+';padding:2px 6px;text-align:center">'+qtyF(l.qty)+'</td>'+
-      '<td style="'+bd+';padding:2px 6px;text-align:right">'+docMoney(l.price)+'</td>'+
-      '<td style="'+bd+';padding:2px 6px;text-align:center">'+docMoney(l.disc)+'</td>'+
-      '<td style="'+bd+';padding:2px 6px;text-align:center">'+(l.rate>0?(l.rate+'%'):'Pa taksë')+'</td>'+
-      '<td style="'+bd+';padding:2px 6px;text-align:right">'+docMoney(l.base)+'</td>'+
-      '<td style="'+bd+';padding:2px 6px;text-align:center">'+vatShow(v)+'</td>'+
-      '<td style="'+bd+';padding:2px 6px;text-align:right">'+docMoney(l.base+v)+'</td></tr>';
-  }).join('');
-  const hd='padding:2px 4px;'+bd+';text-align:center;font-weight:normal;vertical-align:middle';
-  const head=['Përshkrimi i Mallit ose Shërbimit','Njësia e Matjes','Sasia','Çmimi për njësi pa tvsh','Zbritje %','Norma e TVSH','Vlera pa TVSH (sasi x çmimi)','TVSH (vlera)','Vlera Totale'];
-  const colg='<colgroup><col style="width:28%"><col style="width:9%"><col style="width:8%"><col style="width:10%"><col style="width:8%"><col style="width:10%"><col style="width:11%"><col style="width:6%"><col style="width:10%"></colgroup>';
-  const totRow=(l,v)=>'<tr><td style="padding:0 10pt 0 0;text-align:right;height:20pt">'+l+'</td><td style="padding:0;text-align:right">'+v+'</td></tr>';
-  const pageH=Math.max(842,338+34+lines.length*20+190);
-  const html='<div style="position:relative;width:595pt;height:'+pageH+'pt;background:#fff;margin:0 auto;font-family:\'DejaVu Sans\',Helvetica,Arial,sans-serif;color:#000;font-size:9pt;line-height:1.15;overflow:hidden">'+
-    '<div style="position:absolute;left:0;right:0;top:22pt;text-align:center;font-size:18pt;line-height:1.1">FATURË</div>'+
-    '<div style="position:absolute;left:33pt;right:33pt;top:58pt">'+
-      metaRow('Shitësi:',seller.name)+
-      metaRow('Adresa:',seller.addr)+
-      metaRow('Numri Unik i Identifikimit :',seller.nui,26)+
-      metaRow('Data dhe ora e lëshimit të faturës:',dtime)+
-      metaRow('Numri i Faturës:',no)+
-      metaRow('Operatori:',op)+
-      metaRow('Kodin e vendit të ushtrimit të veprimtarisë:',place)+
-      metaRow('Lloji i Faturës:',typeLbl,0)+
-    '</div>'+
-    '<div style="position:absolute;left:33pt;right:33pt;top:262pt">'+
-      metaRow('Blerësi:',buyer.name)+
-      metaRow('Adresa:',buyer.addr)+
-      metaRow('Numri Unik i Identifikimit:',buyer.nui,0)+
-    '</div>'+
-    '<div style="position:absolute;left:30pt;right:36pt;top:338pt">'+
-      '<table style="width:100%;border-collapse:collapse;font-size:8pt;table-layout:fixed">'+colg+'<thead><tr style="height:34pt">'+head.map(h=>'<th style="'+hd+'">'+h+'</th>').join('')+'</tr></thead><tbody>'+rows+'</tbody></table>'+
-      '<table style="width:100%;border-collapse:collapse;font-size:8pt;margin-top:5pt"><colgroup><col><col style="width:88pt"></colgroup>'+
-        totRow('Vlera pa TVSH',docMoney(base))+
-        totRow('Vlera totale e TVSH-së',vatShow(vat))+
-        totRow('Totali per tu paguar (LEK)',docMoney(total))+
-      '</table>'+
-      '<div style="font-size:8pt;line-height:1.1;margin:5pt 0 4pt">Shpërndarja e TVSH-së</div>'+
-      '<table style="width:360pt;border-collapse:collapse;font-size:8pt"><colgroup><col style="width:112pt"><col style="width:138pt"><col style="width:110pt"></colgroup>'+
-        '<tr><th style="'+hd+'">Norma e TVSH-së</th><th style="'+hd+'">Baza e tatueshme (LEK)</th><th style="'+hd+'">Vlera e TVSH-së(LEK)</th></tr>'+
-        '<tr><td style="'+bd+';padding:2px 6px;text-align:center;height:19pt">'+rateLbl+'</td><td style="'+bd+';padding:2px 6px;text-align:center">'+docMoney(base)+'</td><td style="'+bd+';padding:2px 6px;text-align:center">'+vatShow(vat)+'</td></tr></table>'+
-      '<table style="width:100%;border-collapse:collapse;font-size:9pt;margin-top:16pt"><colgroup><col style="width:220pt"><col></colgroup>'+
-        '<tr><td style="padding:0 0 10pt 0">Numri i sigurisë së lëshuesit të faturës (NSLF):</td><td style="padding:0 0 10pt 0;font-size:10pt">'+esc(nslf)+'</td></tr>'+
-        '<tr><td style="padding:0">Numri identifikues të veçantë të faturës (NIVF):</td><td style="padding:0;font-size:10pt">'+esc(nivf)+'</td></tr>'+
-      '</table>'+
-    '</div>'+
-  '</div>';
-  const aoa=[['FATURË',no],['Shitësi:',seller.name],['Adresa:',seller.addr],['Numri Unik i Identifikimit :',seller.nui],['Data dhe ora e lëshimit të faturës:',dtime],['Numri i Faturës:',no],['Operatori:',op],['Kodin e vendit të ushtrimit të veprimtarisë:',place],['Lloji i Faturës:',typeLbl],['Blerësi:',buyer.name],['Adresa:',buyer.addr],['Numri Unik i Identifikimit:',buyer.nui],[],head.slice()];
-  lines.forEach(l=>{const v=l.base*l.rate/100; aoa.push([l.desc,l.unit,+qtyF(l.qty),+docMoney(l.price),+docMoney(l.disc),l.rate>0?(l.rate+'%'):'Pa taksë',+docMoney(l.base),Number(v)?+docMoney(v):0,+docMoney(l.base+v)]);});
-  aoa.push([],['Vlera pa TVSH',+docMoney(base)],['Vlera totale e TVSH-së',Number(vat)?+docMoney(vat):0],['Totali per tu paguar (LEK)',+docMoney(total)],[],['Shpërndarja e TVSH-së'],['Norma e TVSH-së','Baza e tatueshme (LEK)','Vlera e TVSH-së(LEK)'],[rateLbl,+docMoney(base),Number(vat)?+docMoney(vat):0],[],['Numri i sigurisë së lëshuesit të faturës (NSLF):',nslf],['Numri identifikues të veçantë të faturës (NIVF):',nivf]);
-  return {kind:kind,id:id,title:'Faturë '+no,fileName:(kind==='inv'?'Fatura-':'Blerje-')+String(no).replace(/[^\w\-]+/g,'_'),html:html,aoa:aoa,pageH:pageH};
+/* ================= FURNITORI: ANALITIKË + TAB PAGESAT ME SHUMËN E PAGUAR ================= */
+function cardRender(m,extraFoot){
+  const secs=[{label:'Info',html:'<dl class="kv" style="margin-bottom:4px">'+m.kv.map(r=>'<dt>'+esc(r[0])+'</dt><dd>'+esc(r[1])+'</dd>').join('')+'</dl>'}];
+  if(m.secs&&m.secs.length){m.secs.forEach(s=>secs.push(s));}
+  else{(m.tables||[]).forEach(t=>secs.push({label:cardTabLabel(t.name)+' ('+Math.max(0,t.rows.length-1)+')',html:cardTableHtml(t)}));}
+  const bar='<div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:12px">'+secs.map((s,i)=>'<button class="btn sm cardtab'+(i?' ghost':'')+'" onclick="cardTab('+i+')">'+esc(s.label)+'</button>').join('')+'</div>';
+  const body=bar+secs.map((s,i)=>'<div class="cardsec" style="'+(i?'display:none':'')+'">'+s.html+'</div>').join('');
+  const k=m.kind,id=m.id;
+  openModal(m.title,body,'<button class="btn ghost" onclick="closeModal()">Mbyll</button><button class="btn ghost sm" onclick="cardExport(\''+k+'\',\''+id+'\',\'pdf\')">PDF</button><button class="btn ghost sm" onclick="cardExport(\''+k+'\',\''+id+'\',\'excel\')">Excel</button><button class="btn ghost sm" onclick="cardExport(\''+k+'\',\''+id+'\',\'json\')">JSON</button>'+(extraFoot||''));
 }
-function openDoc(kind,id){
-  const d=fiscalDoc(kind,id); if(!d){toast('Dokumenti nuk u gjet','err');return;}
-  const pw=595*96/72;
-  const avail=Math.max(260,Math.min((window.innerWidth||1024)*0.96-70,940));
-  const sc=Math.min(1,avail/pw);
-  const sw=Math.round(pw*sc), sh=Math.round(d.pageH*96/72*sc);
-  openModal(d.title,
-    '<div style="background:#d9dee7;border-radius:8px;padding:14px 8px;max-height:78vh;overflow:auto"><div style="width:'+sw+'px;max-width:100%;height:'+sh+'px;margin:0 auto;box-shadow:0 3px 18px rgba(0,0,0,.25)"><div style="transform:scale('+sc+');transform-origin:top left;width:595pt">'+d.html+'</div></div></div>',
-    '<button class="btn ghost" onclick="closeModal()">Mbyll</button><button class="btn ghost" onclick="docExcel(\''+kind+'\',\''+id+'\')">Eksporto Excel</button><button class="btn" onclick="docPrint(\''+kind+'\',\''+id+'\')">Printo / PDF</button>');
-  const md=document.querySelector('.modal'); if(md){md.style.width='96vw';md.style.maxWidth='96vw';}
+function supplier360(id){
+  const c=clientById(id); if(!c||!c.id)return null;
+  const purs=S.purchases.filter(p=>p.supplierId===id).sort((a,b)=>String(b.date).localeCompare(String(a.date)));
+  const tot=purs.reduce((s,p)=>s+(p.amount+purVAT(p)),0);
+  const paid=purs.filter(p=>p.status==='e_paguar').reduce((s,p)=>s+(p.amount+purVAT(p)),0);
+  const open=tot-paid;
+  const docs=purs.map(p=>p.doc).filter(Boolean);
+  const txs=(S.txs||[]).filter(t=>{const d=String(t.desc||''); return (t.ref&&docs.includes(t.ref))||docs.some(n=>d.includes(n))||(c.name&&d.includes(c.name));}).sort((a,b)=>String(b.date).localeCompare(String(a.date)));
+  const b=[0,0,0,0], t0=new Date(today());
+  purs.forEach(p=>{if(p.status==='e_paguar')return; const rest=p.amount+purVAT(p); const d=Math.floor((t0-new Date(p.date||today()))/86400000); if(d<=30)b[0]+=rest; else if(d<=60)b[1]+=rest; else if(d<=90)b[2]+=rest; else b[3]+=rest;});
+  const mm={};
+  purs.forEach(p=>{const m=String(p.date||'').slice(0,7)||'—'; if(!mm[m])mm[m]={n:0,base:0,vat:0,tot:0}; mm[m].n++; mm[m].base+=Number(p.amount)||0; mm[m].vat+=purVAT(p); mm[m].tot+=p.amount+purVAT(p);});
+  const mrows=Object.keys(mm).sort().reverse();
+  const tMonth={name:'Blerjet sipas muajve ('+mrows.length+')',rows:[['Muaji','Nr. blerjesh','Pa TVSH','TVSH','Totali'],...mrows.map(m=>[m,String(mm[m].n),fmt(mm[m].base),fmt(mm[m].vat),fmt(mm[m].tot)])]};
+  const cc={};
+  purs.forEach(p=>{const k=p.cat||'Pa kategori'; cc[k]=(cc[k]||0)+(p.amount+purVAT(p));});
+  let topCat=null; Object.keys(cc).forEach(k=>{if(!topCat||cc[k]>topCat.sum)topCat={name:k,sum:cc[k]};});
+  const topCatPct=tot>0&&topCat?Math.round(topCat.sum/tot*100):0;
+  const paidPct=tot>0?Math.round(paid/tot*100):0;
+  const recent=txs.slice(0,5);
+  const kv=[['Tipi',c.type==='te_dyja'?'Klient & furnitor':'Furnitor'],['NIPT',c.nipt||'—'],['Email',c.email||'—'],['Telefoni',c.phone||'—'],['Adresa',c.addr||'—'],['Subjekt i TVSH-së',c.vat?'Po':'Jo'],['Faturat e blerjes',purs.length+' fatura'],['Blerje gjithsej',fmt(tot)+' ALL'],['Paguar',fmt(paid)+' ALL'],['Pa paguar (detyrim)',fmt(open)+' ALL'],['Kategoria kryesore',topCat?(topCat.name+' ('+topCatPct+'% e blerjeve)'):'—'],['Blerjet sipas muajve',mrows.length?(mrows[0]+' — '+fmt(mm[mrows[0]].tot)+' ALL'):'—'],['Pagesat e fundit',recent.length?(recent[0].date+' — '+fmt(recent[0].out||recent[0].inn||0)+' ALL'):'Asnjë']];
+  const tPur={name:'Faturat e blerjes ('+purs.length+')',rows:[['Nr. dok','Data','Përshkrimi','Kategoria','Pa TVSH','TVSH','Totali','Paguar','Mbetur','Statusi'],...purs.map(p=>[p.doc||('BLERJE-'+(p.id||'').slice(0,5)),String(p.date||''),p.desc||'',p.cat||'',fmt(p.amount),fmt(purVAT(p)),fmt(p.amount+purVAT(p)),p.status==='e_paguar'?fmt(p.amount+purVAT(p)):fmt(0),p.status==='e_paguar'?fmt(0):fmt(p.amount+purVAT(p)),p.status])],refs:purs.map(p=>[{c:0,k:'pur',id:p.id}])};
+  const tPay={name:'Pagesat ('+txs.length+')',rows:[['Data','Përshkrimi','Llogaria','Hyrje','Dalje','Referenca'],...txs.map(t=>[String(t.date||''),t.desc||'',t.account||'',fmt(t.inn||0),fmt(t.out||0),t.ref||''])]};
+  const tAging={name:'Aging i të pagueshmeve',rows:[['0–30 ditë','31–60 ditë','61–90 ditë','90+ ditë','Gjithsej'],[fmt(b[0])+' ALL',fmt(b[1])+' ALL',fmt(b[2])+' ALL',fmt(b[3])+' ALL',fmt(b[0]+b[1]+b[2]+b[3])+' ALL']]};
+  const anaHtml='<div class="kpis" style="margin-bottom:12px">'+
+      kpi('Blerje gjithsej',fmt(tot)+' ALL',purs.length+' fatura blerje')+
+      kpi('Paguar',fmt(paid)+' ALL',paidPct+'% e blerjeve')+
+      kpi('Pa paguar',fmt(open)+' ALL',open>0?'Detyrim i hapur':'Nuk ka detyrim')+
+      kpi('Kategoria kryesore',topCat?esc(topCat.name):'—',topCat?(fmt(topCat.sum)+' ALL · '+topCatPct+'%'):'Pa blerje')+
+    '</div>'+
+    '<h4 style="margin:12px 0 6px">Blerjet sipas muajve</h4>'+(mrows.length?cardTableHtml(tMonth):'<p class="mut small">Pa blerje.</p>')+
+    '<h4 style="margin:14px 0 6px">Pagesat e fundit</h4>'+(recent.length?('<div class="list">'+recent.map(t=>'<div class="li"><div><div class="tt">'+esc(t.date||'')+' · '+fmt(t.out||t.inn||0)+' ALL</div><div class="ss">'+esc(t.desc||'')+' · '+esc(t.account||'')+(t.ref?' · ref: '+esc(t.ref):'')+'</div></div></div>').join('')+'</div>'):'<p class="mut small">Pa pagesa të regjistruara.</p>');
+  const payHtml='<div class="kpis" style="margin-bottom:12px">'+
+      kpi('Paguar gjithsej',fmt(paid)+' ALL',purs.filter(p=>p.status==='e_paguar').length+' fatura të paguara')+
+      kpi('Pa paguar',fmt(open)+' ALL','Detyrim ndaj furnitorit')+
+    '</div>'+cardTableHtml(tPay);
+  const secs=[{label:'Analitika',html:anaHtml},{label:'Blerjet ('+purs.length+')',html:cardTableHtml(tPur)},{label:'Pagesat ('+txs.length+')',html:payHtml},{label:'Aging',html:cardTableHtml(tAging)}];
+  return {kind:'furnitor',id:id,name:c.name,title:'Kartela e furnitorit — '+c.name,note:c.nipt?'NIPT '+c.nipt:'',kv:kv,tables:[tMonth,tPur,tPay,tAging],secs:secs,data:{furnitor:c,faturat_blerjes:purs,pagesat:txs,blerjet_sipas_muajve:mm,kategoria_kryesore:topCat,aging:{dit0_30:b[0],dit31_60:b[1],dit61_90:b[2],dit90_plus:b[3]}}};
 }
 """
 
-rep('/* ================= KARTELA ME TAB + EXCEL REAL (.xlsx) ================= */', BLOCK + '\n/* ================= KARTELA ME TAB + EXCEL REAL (.xlsx) ================= */')
+rep('/* ================= INIT ================= */', BLOCK + '\n/* ================= INIT ================= */')
 
 open(p, 'w', encoding='utf-8').write(s)
 print('PATCH_OK')
