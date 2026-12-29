@@ -1,0 +1,25 @@
+# Sekrete — kurrë në repo
+.env
+.env.*
+!.env.example
+*password*.txt
+*-password.txt
+supabase/.env
+
+# Varësi / build
+node_modules/
+dist/
+build/
+.next/
+.vercel/
+
+# Sistem / editor
+.DS_Store
+.vscode/
+.idea/
+*.log
+
+# Kopje rezervë lokale me të dhëna (eksporte JSON nga aplikacioni)
+backup*.json
+*-backup.json
+kopje*.json
