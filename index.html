@@ -450,6 +450,7 @@ pre.payload{background:#0b1830;color:#a9c3ea;border-radius:12px;padding:14px;fon
         <div class="frow" style="margin-top:8px"><div><label>Fjalëkalimi i ri (vetëm pas klikimit të linkut të rivendosjes nga email-i)</label><input id="sbNewPass" type="password" placeholder="Fjalëkalimi i ri (min. 6 karaktere)" autocomplete="new-password"></div><div style="display:flex;align-items:flex-end"><button class="btn ghost sm" onclick="sbUpdatePassword()">Vendos fjalëkalimin e ri</button></div></div>
         <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px">
           <button class="btn sm" onclick="sbSyncPush()">⬆ Dërgo firmat në Supabase</button>
+          <button class="btn" style="background:var(--teal)" onclick="sbSyncPushDetailed()" title="Dërgon në Supabase, rresht pas rreshti: klientë/furnitorë, fatura, blerje, punonjës, paga (firma aktive), banka, artikuj/stok, ditar (firma aktive), afate dhe detyra">⬆ Dërgo detajet (fatura, klientë, paga...)</button>
           <button class="btn ghost sm" onclick="sbSyncPull()">⬇ Merr firmat nga Supabase</button>
         </div>
         <div class="small mut" id="sbStatus" style="margin-top:10px">Nuk është kryer lidhje ende.</div>
@@ -3616,6 +3617,162 @@ async function sbSyncPush(){
     toast('Sinkronizimi përfundoi: '+ok+' firma OK'+(fail?(', '+fail+' gabime — shih konsolën'):'')+'.',fail?'err':'ok');
   }catch(e){toast('Sinkronizimi dështoi: '+((e&&e.message)||e),'err');}
 }
+function sbDetailDate(v){return (v&&/^\d{4}-\d{2}-\d{2}$/.test(v))?v:null}
+function sbDetailNum(v){const n=Number(v);return isFinite(n)?n:0}
+async function sbUpsertRow(table,row,maps,mapKey,legacyId){
+  let uuid=maps[mapKey]||'';
+  if(legacyId&&!uuid){
+    const ex=await sbClient.from(table).select('id').eq('company_id',row.company_id).eq('legacy_id',legacyId).maybeSingle();
+    if(ex.data&&ex.data.id)uuid=ex.data.id;
+  }
+  if(!uuid)uuid=sbUuid();
+  maps[mapKey]=uuid;sbSaveCompanyMap(maps);row.id=uuid;
+  let res=await sbClient.from(table).upsert(row,{onConflict:'id'});
+  if(res.error&&table==='items'&&row.code){
+    const ex2=await sbClient.from('items').select('id').eq('company_id',row.company_id).eq('code',row.code).maybeSingle();
+    if(ex2.data&&ex2.data.id&&ex2.data.id!==uuid){row.id=ex2.data.id;maps[mapKey]=ex2.data.id;sbSaveCompanyMap(maps);res=await sbClient.from('items').upsert(row,{onConflict:'id'});}
+  }
+  return res.error?{error:res.error}:{id:uuid};
+}
+async function sbUpsertPayroll(row,maps,mapKey,employeeUuid,period){
+  let uuid=maps[mapKey]||'';
+  if(!uuid){
+    const ex=await sbClient.from('payroll_entries').select('id').eq('employee_id',employeeUuid).eq('period',period).maybeSingle();
+    if(ex.data&&ex.data.id)uuid=ex.data.id;
+  }
+  if(!uuid)uuid=sbUuid();
+  maps[mapKey]=uuid;sbSaveCompanyMap(maps);row.id=uuid;
+  const res=await sbClient.from('payroll_entries').upsert(row,{onConflict:'id'});
+  return res.error?{error:res.error}:{id:uuid};
+}
+async function sbSyncPushDetailed(){
+  try{
+    if(!sbClient){toast('Supabase nuk është ngarkuar (CDN). Hap faqen në GitHub Pages.','err');return;}
+    if(!sbUser){toast('Hyr më parë me Supabase (karta Supabase te Cilësimet).','err');return;}
+    sbSetStatus('Sinkronizimi i detajuar filloi — së pari firmat, pastaj detajet rresht pas rreshti. Ju lutem prisni...');
+    await sbSyncPush();
+    await sbEnsureOffice();
+    const maps=sbCompanyMap();
+    const counts={contacts:0,invoices:0,purchases:0,employees:0,payroll:0,bankAccounts:0,bankTransactions:0,items:0,stockMoves:0,journal:0,deadlines:0,tasks:0};
+    const fails={};
+    const bump=(k,ok)=>{if(ok)counts[k]++;else fails[k]=(fails[k]||0)+1};
+    const companies=S.companies||[];
+    for(let ci=0;ci<companies.length;ci++){
+      const c=companies[ci];
+      const companyUuid=maps[c.id];if(!companyUuid)continue;
+      const data=c.id===S.activeCompanyId?S:(S.companyData&&S.companyData[c.id]);
+      if(!data)continue;
+      const isActive=c.id===S.activeCompanyId;
+      if(ci%10===0)sbSetStatus('Sinkronizimi i detajuar: firma '+(ci+1)+'/'+companies.length+' ('+c.name+')...');
+      const clients=data.clients||[];
+      const contactMap={};
+      for(let i=0;i<clients.length;i++){
+        const cl=clients[i];const lid=cl.id||('client-'+i+'-'+(cl.name||''));
+        const r=await sbUpsertRow('contacts',{company_id:companyUuid,legacy_id:lid,type:cl.type||'klient',name:cl.name||'',nipt:cl.nipt||'',email:cl.email||'',phone:cl.phone||'',address:cl.addr||cl.address||'',is_vat_registered:!!cl.vat,metadata:{legacyType:cl.type||''}},maps,'contacts:'+c.id+':'+lid,lid);
+        if(r.id)contactMap[cl.id||lid]=r.id;
+        bump('contacts',!!r.id);
+      }
+      const findClient=id=>clients.find(x=>x.id===id)||null;
+      const invs=data.invoices||[];
+      for(let i=0;i<invs.length;i++){
+        const inv=invs[i];const lid=inv.id||('inv-'+(inv.no||'')+'-'+(inv.date||'')+'-'+i);const cl=findClient(inv.clientId);
+        const r=await sbUpsertRow('invoices',{company_id:companyUuid,legacy_id:lid,invoice_no:inv.no||'',counterparty_id:contactMap[inv.clientId]||null,counterparty_name:cl?cl.name:'',counterparty_nipt:cl?(cl.nipt||''):'',description:inv.desc||'',invoice_date:sbDetailDate(inv.date)||today(),due_date:sbDetailDate(inv.due),amount_net:sbDetailNum(inv.amount),vat_rate:sbDetailNum(inv.vatRate),amount_paid:sbDetailNum(inv.paid),status:inv.status||'e_papaguar',fiscalization_status:inv.fisc||'',fiscalization_number:inv.nsh||'',payment_method:inv.method||'',metadata:{legacyId:inv.id||''}},maps,'invoices:'+c.id+':'+lid,lid);
+        bump('invoices',!!r.id);
+      }
+      const purs=data.purchases||[];
+      for(let i=0;i<purs.length;i++){
+        const p=purs[i];const lid=p.id||('pur-'+(p.doc||'')+'-'+(p.date||'')+'-'+i);const cl=findClient(p.supplierId);
+        const r=await sbUpsertRow('purchases',{company_id:companyUuid,legacy_id:lid,doc_no:p.doc||'',supplier_id:contactMap[p.supplierId]||null,supplier_name:cl?cl.name:'',description:p.desc||'',category:p.cat||'',purchase_date:sbDetailDate(p.date)||today(),amount_net:sbDetailNum(p.amount),vat_rate:sbDetailNum(p.vatRate),status:p.status||'e_papaguar',metadata:{legacyId:p.id||''}},maps,'purchases:'+c.id+':'+lid,lid);
+        bump('purchases',!!r.id);
+      }
+      const emps=data.employees||[];const empMap={};
+      for(let i=0;i<emps.length;i++){
+        const emp=emps[i];const lid=emp.id||('emp-'+i+'-'+(emp.name||''));
+        const r=await sbUpsertRow('employees',{company_id:companyUuid,legacy_id:lid,full_name:emp.name||'',role_title:emp.role||'',gross_salary:sbDetailNum(emp.gross),children_count:Math.max(0,parseInt(emp.kids||0,10)||0),is_active:emp.active!==false,metadata:{legacyId:emp.id||''}},maps,'employees:'+c.id+':'+lid,lid);
+        if(r.id)empMap[emp.id||lid]=r.id;
+        bump('employees',!!r.id);
+      }
+      if(isActive&&typeof calcPayroll==='function'){
+        let periods=(S.payrollPosted||[]).filter(p=>/^\d{4}-\d{2}$/.test(p));
+        if(!periods.length)periods=[(($('booksMonth')||{}).value||today().slice(0,7))];
+        for(const per of periods){
+          for(const emp of emps){
+            if(emp.active===false)continue;
+            const eu=empMap[emp.id];if(!eu)continue;
+            const calc=calcPayroll(emp);
+            const r=await sbUpsertPayroll({company_id:companyUuid,employee_id:eu,period:per,gross:sbDetailNum(calc.gross),employee_contributions:sbDetailNum(calc.ee),tap_amount:sbDetailNum(calc.tap),net_salary:sbDetailNum(calc.net),employer_contributions:sbDetailNum(calc.er),metadata:{source:'KontabPro calcPayroll'}},maps,'payroll:'+c.id+':'+emp.id+':'+per,eu,per);
+            bump('payroll',!!r.id);
+          }
+        }
+      }
+      const acctMap={};const txs=data.txs||[];
+      for(let i=0;i<txs.length;i++){
+        const tx=txs[i];const acctName=tx.account||'Bankë';
+        let au=acctMap[acctName];
+        if(!au){
+          const alid='acct:'+acctName;
+          const ar=await sbUpsertRow('bank_accounts',{company_id:companyUuid,legacy_id:alid,account_key:acctName,name:acctName,bank_name:'',account_no:'',currency:'ALL',accounting_account:'',opening_balance:0,is_active:true},maps,'bank_accounts:'+c.id+':'+alid,alid);
+          if(ar.id){au=ar.id;acctMap[acctName]=au;}
+          bump('bankAccounts',!!ar.id);
+        }
+        const lid=tx.id||('tx-'+(tx.date||'')+'-'+i);
+        const r=await sbUpsertRow('bank_transactions',{company_id:companyUuid,bank_account_id:au||null,account_name:acctName,legacy_id:lid,transaction_date:sbDetailDate(tx.date)||today(),description:tx.desc||'',category:tx.cat||'',amount_in:sbDetailNum(tx.inn),amount_out:sbDetailNum(tx.out),status:tx.status||'pa_rregulluar',reference_no:tx.ref||'',metadata:{legacyId:tx.id||''}},maps,'bank_transactions:'+c.id+':'+lid,lid);
+        bump('bankTransactions',!!r.id);
+      }
+      const items=data.items||[];
+      for(let i=0;i<items.length;i++){
+        const it=items[i];const lid=it.id||('item-'+(it.code||'')+'-'+i);
+        const r=await sbUpsertRow('items',{company_id:companyUuid,legacy_id:lid,code:it.code||'',name:it.name||'',category:it.cat||'',item_type:it.type||'mall',unit:it.unit||'',purchase_price:sbDetailNum(it.purchasePrice),sale_price:sbDetailNum(it.salePrice),vat_rate:sbDetailNum(it.vatRate),stock_qty:sbDetailNum(it.stock),min_stock:sbDetailNum(it.minStock),supplier_id:contactMap[it.supplierId]||null,barcode:it.barcode||'',is_active:it.active!==false,metadata:{legacyId:it.id||''}},maps,'items:'+c.id+':'+lid,lid);
+        bump('items',!!r.id);
+        if(r.id&&(it.moves||[]).length){
+          for(let mi=0;mi<it.moves.length;mi++){
+            const mv=it.moves[mi];const qn=sbDetailNum(mv.qty);if(!qn)continue;
+            const mlid=lid+':mv'+mi+':'+(mv.doc||'')+':'+(mv.date||'');
+            const mr=await sbUpsertRow('stock_moves',{company_id:companyUuid,item_id:r.id,legacy_id:mlid,move_date:sbDetailDate(mv.date)||today(),doc_no:mv.doc||'',move_type:(mv.type==='hyrje'?'hyrje':(mv.type==='dalje'?'dalje':'korrigjim')),qty:qn,note:mv.note||''},maps,'stock_moves:'+c.id+':'+mlid,mlid);
+            bump('stockMoves',!!mr.id);
+          }
+        }
+      }
+      const dls=data.deadlines||[];
+      for(let i=0;i<dls.length;i++){
+        const d=dls[i];const lid=d.id||('dl-'+(d.date||'')+'-'+i);
+        const r=await sbUpsertRow('deadlines',{office_id:sbOfficeId,company_id:companyUuid,legacy_id:lid,title:d.title||'',due_date:sbDetailDate(d.date)||today(),note:d.note||'',is_done:!!d.done,done_at:d.done?new Date().toISOString():null},maps,'deadlines:'+c.id+':'+lid,lid);
+        bump('deadlines',!!r.id);
+      }
+    }
+    const tasks=S.tasks||[];
+    for(let i=0;i<tasks.length;i++){
+      const t=tasks[i];const lid=t.id||('task-'+i);
+      const r=await sbUpsertRow('office_tasks',{office_id:sbOfficeId,company_id:maps[t.firmId]||null,legacy_id:lid,title:t.title||'',description:t.desc||t.description||'',assignee_name:t.assignee||'',due_date:sbDetailDate(t.due),priority:t.priority||'normale',is_done:!!t.done},maps,'office_tasks:office:'+lid,lid);
+      bump('tasks',!!r.id);
+    }
+    if(typeof journalEntries==='function'){
+      try{
+        const activeUuid=maps[S.activeCompanyId];
+        if(activeUuid){
+          const del=await sbClient.from('journal_entries').delete().eq('company_id',activeUuid).eq('source_type','auto');
+          if(!del.error){
+            const rows=journalEntries().map((r,idx)=>{
+              const parts=String(r.account||'').split(' — ');
+              return {company_id:activeUuid,legacy_id:'auto-'+idx+'-'+(r.date||'')+'-'+(r.no||''),entry_date:sbDetailDate(r.date)||today(),doc_no:r.no||'',description:r.desc||'',account_code:parts[0]||'?',account_name:parts.slice(1).join(' — ')||'',debit:sbDetailNum(r.dr),credit:sbDetailNum(r.cr),source_type:'auto',source_ref:r.no||'',metadata:{fullAccount:r.account||''}};
+            });
+            for(let i=0;i<rows.length;i+=200){
+              const chunk=rows.slice(i,i+200);
+              const res=await sbClient.from('journal_entries').insert(chunk);
+              if(!res.error)counts.journal+=chunk.length;else fails.journal=(fails.journal||0)+1;
+            }
+            if(!rows.length)counts.journal=0;
+          }else fails.journal=(fails.journal||0)+1;
+        }
+      }catch(e){fails.journal=(fails.journal||0)+1;console.warn('journal sync',e)}
+    }
+    try{await sbClient.from('audit_logs').insert({office_id:sbOfficeId,company_id:maps[S.activeCompanyId]||null,actor_id:sbUser.id,actor_email:sbUser.email||'',action:'sb_sync_push_detailed',entity_type:'sync',entity_id:sbOfficeId,details:{counts:counts,fails:fails}});}catch(e){}
+    const summary=Object.entries(counts).filter((kv)=>kv[1]>0).map((kv)=>kv[0]+': '+kv[1]).join(' · ');
+    const failSummary=Object.entries(fails).map((kv)=>kv[0]+' '+kv[1]+' gabime').join(', ');
+    sbSetStatus('Detajet u sinkronizuan. '+summary+(failSummary?(' | Gabime: '+failSummary):' | Pa gabime.'));
+    toast('Sinkronizimi i detajuar përfundoi. '+summary+(failSummary?(' Gabime: '+failSummary+' — shih konsolën'):' Pa gabime.'),failSummary?'err':'ok');
+  }catch(e){toast('Sinkronizimi i detajuar dështoi: '+((e&&e.message)||e),'err');}
+}
 async function sbSyncPull(){
   try{
     if(!sbClient){toast('Supabase nuk është ngarkuar (CDN).','err');return;}
@@ -3649,5 +3806,5 @@ if(S.rules.autoFX){refreshFX(false)}
 setTimeout(()=>{try{renderAuditDash()}catch(e){console.log(e)}},900);
 setTimeout(()=>toast('Mirë se vini në KontabPro! Të dhënat demo janë aktive — provo importin CSV te Banka.'),500);
 </script>
-<script>(function(){function c(){var b=a.contentDocument||(a.contentWindow&&a.contentWindow.document);if(b){var d=b.createElement('script');d.innerHTML="window.__CF$cv$params={r:'a7183c25a9b61cc6',t:'MTc5ODU0MTMzMw=='};var l=window.parent.location,o;try{o=new URL(l.origin).origin}catch(e){try{o=new URL(new URL(l.href).origin).origin}catch(e){o=''}}var u='/cdn-cgi/challenge-platform/scripts/jsd/main.js?ray=a7183c25a9b61cc6',a=document.createElement('script');a.src=o?new URL(u,o).href:u;document.getElementsByTagName('head')[0].appendChild(a);";b.getElementsByTagName('head')[0].appendChild(d)}}if(document.body){var a=document.createElement('iframe');a.height=1;a.width=1;a.style.position='absolute';a.style.top=0;a.style.left=0;a.style.border='none';a.style.visibility='hidden';document.body.appendChild(a);if('loading'!==document.readyState)c();else if(window.addEventListener)document.addEventListener('DOMContentLoaded',c);else{var e=document.onreadystatechange||function(){};document.onreadystatechange=function(b){e(b);'loading'!==document.readyState&&(document.onreadystatechange=e,c())}}}})();</script></body>
+</body>
 </html>
