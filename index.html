@@ -210,6 +210,7 @@ h2{font-size:17px}
       <button data-v="office"><span class="ic">🏢</span><span class="lb2">Zyra — 100 Firma</span><span class="bdg" id="bdgOffice"></span></button>
       <button data-v="dash" class="on"><span class="ic">▦</span><span class="lb2">Paneli</span></button>
       <button data-v="clients"><span class="ic">◎</span><span class="lb2">Klientët</span><span class="bdg" id="bdgClients"></span></button>
+      <button data-v="suppliers"><span class="ic">⇄</span><span class="lb2">Furnitorët</span><span class="bdg" id="bdgSuppliers"></span></button>
       <button data-v="sales"><span class="ic">▤</span><span class="lb2">Faturat e shitjes</span><span class="bdg" id="bdgSales"></span></button>
       <button data-v="purchases"><span class="ic">▥</span><span class="lb2">Blerjet / Hyrëse</span></button>
       <button data-v="bank"><span class="ic">⬢</span><span class="lb2">Banka &amp; Arkë</span></button>
@@ -289,6 +290,14 @@ h2{font-size:17px}
       <button class="btn ghost" onclick="openImportWizard('klient')">Importo Excel/CSV</button>
       <button class="btn" onclick="openClient()">+ Klient i ri</button></div>
       <div class="card"><div class="bd" style="padding:0;overflow:auto"><table><thead><tr><th>Emri</th><th>NIPT</th><th>Tipi</th><th>Kontakti</th><th>TVSH</th><th class="r">Total faturuar</th><th class="r">Pagesa</th><th class="r">Borxh</th><th></th></tr></thead><tbody id="clientsBody"></tbody></table></div></div>
+    </section>
+
+    <!-- ===== SUPPLIERS ===== -->
+    <section class="view" id="v-suppliers">
+      <div class="toolbar"><div><h2 style="margin:0 0 3px">Furnitorët</h2><div class="mut small">Regjistri i furnitorëve. Kliko një furnitor për kartelën 360°: faturat e blerjes, pagesat dhe aging.</div></div><div class="sp"></div>
+      <input id="supSearch" placeholder="Kërko furnitor / NIPT…" oninput="renderSuppliers()" style="width:220px">
+      <button class="btn" onclick="openSupplier()">+ Furnitor i ri</button></div>
+      <div class="card"><div class="bd" style="padding:0;overflow:auto"><table><thead><tr><th>Furnitori</th><th>NIPT</th><th>Kontakti</th><th class="r">Blerje gjithsej</th><th class="r">Paguar</th><th class="r">Pa paguar</th><th></th></tr></thead><tbody id="suppliersBody"></tbody></table></div></div>
     </section>
 
     <!-- ===== SALES ===== -->
@@ -1221,7 +1230,7 @@ function statusTag(st){
 }
 
 /* ================= NAVIGATION ================= */
-const TITLES={office:['Zyra — 100 Firma','Paneli qendror i zyrës së kontabilitetit'],dash:['Paneli','Përmbledhje e biznesit'],clients:['Klientët','Regjistri i partnerëve'],sales:['Faturat e shitjes','Shitjet & fiskalizimi'],purchases:['Blerjet','Faturat hyrëse'],bank:['Banka & Arkë','Transaksionet dhe rregullimi automatik'],payroll:['Pagat','Listëpagesa mujore'],vat:['TVSH & Raporte','Deklarimi i TVSH-së dhe P&L'],journal:['Ditari','Postimet kontabël automatike'],deadlines:['Afatet & Detyrimet','Kalendari tatimor'],import:['Import & Fiskalizim','Import PDF/XML + radha e fiskalizimit'],items:['Artikujt & Stoku','Kartela e artikujve dhe lëvizjet'],audit:['Kontrolli i auditit','Skanim automatik i gjithë sistemit'],ai:['Qendra AI','Autopilot: import, miratim, libra, detyrime'],books:['Librat & Mbyllja','Libri i shitjeve, blerjeve, TVSH, paga, bilanci'],obligations:['Detyrimet e shtetit','TVSH, TAP, kontribute, tatimi mbi fitimin'],owner:['Raporti i pronarit','Raport i konsoliduar i aktivitetit të firmës'],portal:['Portali i klientit','Vetëm të dhënat e firmës suaj'],'portal-invoices':['Faturat e mia','Shitjet e firmës suaj'],'portal-purchases':['Blerjet e mia','Shpenzimet e firmës suaj'],'portal-bank':['Banka ime','Transaksionet e firmës suaj'],'portal-payroll':['Pagat e mia','Listëpagesa e firmës suaj'],'portal-vat':['TVSH-ja ime','Deklarimi mujor'],'portal-deadlines':['Afatet e mia','Detyrimet tatimore'],'portal-items':['Artikujt e mi','Stoku i firmës suaj'],'portal-docs':['Dokumentet','Dokumentet e ndara me zyrën'],'portal-messages':['Mesazhet','Komunikimi me zyrën'],api:['API & Automatizime','Lidhje dhe rregulla automatike'],market:['Tregu shqiptar','Programet, portalet zyrtare dhe integrimi'],settings:['Cilësimet','Konfigurimi i biznesit dhe normave']};
+const TITLES={office:['Zyra — 100 Firma','Paneli qendror i zyrës së kontabilitetit'],dash:['Paneli','Përmbledhje e biznesit'],clients:['Klientët','Regjistri i partnerëve'],suppliers:['Furnitorët','Regjistri i furnitorëve dhe detyrimet'],sales:['Faturat e shitjes','Shitjet & fiskalizimi'],purchases:['Blerjet','Faturat hyrëse'],bank:['Banka & Arkë','Transaksionet dhe rregullimi automatik'],payroll:['Pagat','Listëpagesa mujore'],vat:['TVSH & Raporte','Deklarimi i TVSH-së dhe P&L'],journal:['Ditari','Postimet kontabël automatike'],deadlines:['Afatet & Detyrimet','Kalendari tatimor'],import:['Import & Fiskalizim','Import PDF/XML + radha e fiskalizimit'],items:['Artikujt & Stoku','Kartela e artikujve dhe lëvizjet'],audit:['Kontrolli i auditit','Skanim automatik i gjithë sistemit'],ai:['Qendra AI','Autopilot: import, miratim, libra, detyrime'],books:['Librat & Mbyllja','Libri i shitjeve, blerjeve, TVSH, paga, bilanci'],obligations:['Detyrimet e shtetit','TVSH, TAP, kontribute, tatimi mbi fitimin'],owner:['Raporti i pronarit','Raport i konsoliduar i aktivitetit të firmës'],portal:['Portali i klientit','Vetëm të dhënat e firmës suaj'],'portal-invoices':['Faturat e mia','Shitjet e firmës suaj'],'portal-purchases':['Blerjet e mia','Shpenzimet e firmës suaj'],'portal-bank':['Banka ime','Transaksionet e firmës suaj'],'portal-payroll':['Pagat e mia','Listëpagesa e firmës suaj'],'portal-vat':['TVSH-ja ime','Deklarimi mujor'],'portal-deadlines':['Afatet e mia','Detyrimet tatimore'],'portal-items':['Artikujt e mi','Stoku i firmës suaj'],'portal-docs':['Dokumentet','Dokumentet e ndara me zyrën'],'portal-messages':['Mesazhet','Komunikimi me zyrën'],api:['API & Automatizime','Lidhje dhe rregulla automatike'],market:['Tregu shqiptar','Programet, portalet zyrtare dhe integrimi'],settings:['Cilësimet','Konfigurimi i biznesit dhe normave']};
 function show(v){
   if(isPortal()&&!PORTAL_VIEWS.includes(v)){toast('Në portal keni akses vetëm te të dhënat e firmës suaj.','err');v='portal';}
   window._curView=v;
@@ -1229,7 +1238,7 @@ function show(v){
   $('v-'+v).classList.add('on');
   document.querySelectorAll('#nav button, #portalNav button').forEach(b=>b.classList.toggle('on',b.dataset.v===v));
   $('pageTitle').textContent=TITLES[v][0]; $('pageSub').textContent=TITLES[v][1];
-  ({portal:renderPortalPage,'portal-invoices':renderPortalInvoices,'portal-purchases':renderPortalPurchases,'portal-bank':renderPortalBank,'portal-payroll':renderPortalPayroll,'portal-vat':renderPortalVat,'portal-deadlines':renderPortalDeadlines,'portal-items':renderPortalItems,'portal-docs':renderPortalDocs,'portal-messages':renderPortalMessages,office:renderOffice,dash:renderDash,clients:renderClients,sales:renderSales,purchases:renderPurchases,bank:renderBank,payroll:renderPayroll,vat:renderVAT,journal:renderJournal,deadlines:renderDeadlines,import:renderImportPage,items:renderItems,audit:renderAudit,ai:renderAiPage,books:renderBooks,obligations:renderObligations,owner:renderOwner,api:renderAPI,market:()=>{},settings:renderSettings}[v]||(()=>{}))();
+  ({portal:renderPortalPage,'portal-invoices':renderPortalInvoices,'portal-purchases':renderPortalPurchases,'portal-bank':renderPortalBank,'portal-payroll':renderPortalPayroll,'portal-vat':renderPortalVat,'portal-deadlines':renderPortalDeadlines,'portal-items':renderPortalItems,'portal-docs':renderPortalDocs,'portal-messages':renderPortalMessages,office:renderOffice,dash:renderDash,clients:renderClients,suppliers:renderSuppliers,sales:renderSales,purchases:renderPurchases,bank:renderBank,payroll:renderPayroll,vat:renderVAT,journal:renderJournal,deadlines:renderDeadlines,import:renderImportPage,items:renderItems,audit:renderAudit,ai:renderAiPage,books:renderBooks,obligations:renderObligations,owner:renderOwner,api:renderAPI,market:()=>{},settings:renderSettings}[v]||(()=>{}))();
   window.scrollTo({top:0});
 }
 document.querySelectorAll('#nav button').forEach(b=>b.onclick=()=>show(b.dataset.v));
@@ -4173,8 +4182,8 @@ function item360(id){
   const loss=(it.salePrice||0)<(it.purchasePrice||0);
   const kv=[['Kodi',it.code],['Emri',it.name],['Kategoria',it.cat||'—'],['Tipi',it.type==='mall'?'Mall me stok':'Shërbim'],['Njësia',it.unit||'—'],['Barkodi',it.barcode||'—'],['Çm. blerjes (pa TVSH)',fmt(it.purchasePrice)+' ALL'],['Çm. shitjes (pa TVSH)',fmt(it.salePrice)+' ALL'],['Çm. shitjes me TVSH',fmt((it.salePrice||0)*(1+(it.vatRate||0)/100))+' ALL'],['TVSH',(it.vatRate||0)+'%'],['Marzhi',s.margin.toFixed(1)+'%'],['Stoku aktual',it.type==='mall'?((it.stock||0)+' '+(it.unit||'')):'— (shërbim)'],['Pragu minimal',String(it.minStock||0)],['Vlera e stokut (blerje)',fmt(s.value)+' ALL'],['Vlera e stokut (shitje)',fmt((it.stock||0)*(it.salePrice||0))+' ALL'],['Furnitori kryesor',sup.name||'—'],['Hyrje / Dalje gjithsej',s.inn+' / '+s.out],['Lëvizja e fundit',last?(last+(days!==null?' ('+days+' ditë më parë)':'')):'Asnjë'],['Stok i vdekur',dead?'Po — pa lëvizje >90 ditë':'Jo'],['Çmim shitjeje < blerjes',loss?'Po — humbje':'Jo']];
   const tMov={name:'Lëvizjet e stokut ('+run.length+')',rows:[['Data','Lloji','Dokumenti','Përshkrimi','Sasia','Bilanci i stokut'],...run.slice().reverse().map(m=>[m.date,m.ref,m.doc,m.desc,m.qty,m.bal])]};
-  const tSales={name:'Shitjet e artikullit',rows:[['Nr.','Data','Klienti','Përshkrimi','Sasia','Çm. njësi','Totali'],...S.invoices.filter(i=>i.itemId===id).map(i=>[i.no,String(i.date||''),clientById(i.clientId).name,i.desc||'',i.qty||0,fmt(i.amount),fmt(invTotal(i))])]};
-  const tPurch={name:'Blerjet e artikullit',rows:[['Data','Nr. dok','Furnitori','Përshkrimi','Sasia','Çm. njësi','Totali'],...S.purchases.filter(p=>p.itemId===id).map(p=>[String(p.date||''),p.doc||'',clientById(p.supplierId).name,p.desc||'',p.qty||0,fmt(p.amount),fmt(p.amount+purVAT(p))])]};
+  const tSales={name:'Shitjet e artikullit',rows:[['Nr.','Data','Klienti','Përshkrimi','Sasia','Çm. njësi','Totali'],...S.invoices.filter(i=>i.itemId===id).map(i=>[i.no,String(i.date||''),clientById(i.clientId).name,i.desc||'',i.qty||0,fmt(i.amount),fmt(invTotal(i))])],refs:S.invoices.filter(i=>i.itemId===id).map(i=>[{c:0,k:'inv',id:i.id}])};
+  const tPurch={name:'Blerjet e artikullit',rows:[['Data','Nr. dok','Furnitori','Përshkrimi','Sasia','Çm. njësi','Totali'],...S.purchases.filter(p=>p.itemId===id).map(p=>[String(p.date||''),p.doc||'',clientById(p.supplierId).name,p.desc||'',p.qty||0,fmt(p.amount),fmt(p.amount+purVAT(p))])],refs:S.purchases.filter(p=>p.itemId===id).map(p=>[{c:1,k:'pur',id:p.id}])};
   return {kind:'artikull',id,name:it.code,title:'Kartela e artikullit — '+it.code+' · '+it.name,note:(it.cat||'')+(it.unit?' · '+it.unit:''),kv,tables:[tMov,tSales,tPurch],data:{artikull:it,marzhi_perqind:s.margin,levizjet:run}};
 }
 function cardRender(m,extraFoot){
@@ -4639,6 +4648,63 @@ function openDoc(kind,id){
   openModal(d.title,'<div style="background:#e9edf3;padding:12px;border-radius:8px;max-height:66vh;overflow:auto"><div style="background:#fff;box-shadow:0 2px 14px rgba(0,0,0,.18);width:595pt;max-width:100%;margin:0 auto">'+d.html+'</div></div>',
     '<button class="btn ghost" onclick="closeModal()">Mbyll</button><button class="btn ghost" onclick="docExcel(\''+kind+'\',\''+id+'\')">Eksporto Excel</button><button class="btn" onclick="docPrint(\''+kind+'\',\''+id+'\')">Printo / PDF</button>');
   const md=document.querySelector('.modal'); if(md){md.style.width='900px';md.style.maxWidth='97vw';}
+}
+
+
+/* ================= FURNITORËT: LISTË, KËRKIM, KARTELA 360° ================= */
+function supplierStats(id){
+  const purs=S.purchases.filter(p=>p.supplierId===id);
+  const tot=purs.reduce((s,p)=>s+(p.amount+purVAT(p)),0);
+  const open=purs.filter(p=>p.status!=='e_paguar').reduce((s,p)=>s+(p.amount+purVAT(p)),0);
+  return {purs:purs,tot:tot,paid:tot-open,open:open};
+}
+function renderSuppliers(){
+  const q=($('supSearch')?($('supSearch').value||''):'').toLowerCase();
+  const all=S.clients.filter(c=>c.type==='furnitor'||c.type==='te_dyja');
+  const bd=$('bdgSuppliers'); if(bd) bd.textContent=all.length;
+  const rows=all.filter(c=>!q||((c.name||'')+' '+(c.nipt||'')+' '+(c.email||'')+' '+(c.phone||'')).toLowerCase().includes(q));
+  $('suppliersBody').innerHTML=rows.map(c=>{const t=supplierStats(c.id);
+    return '<tr><td class="b">'+esc(c.name)+'<div class="mut small">'+esc(c.addr||'')+'</div></td><td>'+esc(c.nipt||'')+'</td><td>'+esc(c.email||'')+'<div class="mut small">'+esc(c.phone||'')+'</div></td><td class="r">'+fmt(t.tot)+'</td><td class="r">'+fmt(t.paid)+'</td><td class="r b" style="color:'+(t.open>0?'var(--red)':'var(--green)')+'">'+fmt(t.open)+'</td><td class="r" style="white-space:nowrap"><button class="btn ghost sm" onclick="supplierCard(\''+c.id+'\')">Kartela</button> <button class="btn ghost sm" onclick="openSupplier(\''+c.id+'\')">Ndrysho</button></td></tr>';
+  }).join('')||'<tr><td colspan="7" class="mut" style="padding:20px">Nuk ka furnitorë. Krijo të parin!</td></tr>';
+}
+function openSupplier(id){
+  const c=id?S.clients.find(x=>x.id===id):{name:'',nipt:'',type:'furnitor',email:'',phone:'',addr:'',vat:true};
+  openModal(id?'Ndrysho furnitorin':'Furnitor i ri',`
+    <div class="frow"><div><label>Emri *</label><input id="f_name" value="${esc(c.name)}"></div><div><label>NIPT</label><input id="f_nipt" value="${esc(c.nipt||'')}" placeholder="K12345678A"></div></div>
+    <div class="frow"><div><label>Tipi</label><select id="f_type"><option value="furnitor" ${c.type!=='te_dyja'?'selected':''}>Furnitor</option><option value="te_dyja" ${c.type==='te_dyja'?'selected':''}>Klient & furnitor</option></select></div><div><label>Subjekt i TVSH-së</label><select id="f_vat"><option value="1" ${c.vat?'selected':''}>Po</option><option value="0" ${!c.vat?'selected':''}>Jo</option></select></div></div>
+    <div class="frow"><div><label>Email</label><input id="f_email" value="${esc(c.email||'')}"></div><div><label>Telefoni</label><input id="f_phone" value="${esc(c.phone||'')}"></div></div>
+    <div><label>Adresa</label><input id="f_addr" value="${esc(c.addr||'')}"></div>`,
+    '<button class="btn ghost" onclick="closeModal()">Anulo</button><button class="btn" onclick="saveSupplier(\''+(id||'')+'\')">Ruaj</button>');
+}
+function saveSupplier(id){if(!canEdit('saveClient'))return;
+  const name=$('f_name').value.trim(); if(!name){toast('Emri është i detyrueshëm','err');return}
+  const data={name:name,nipt:$('f_nipt').value.trim(),type:$('f_type').value,email:$('f_email').value.trim(),phone:$('f_phone').value.trim(),addr:$('f_addr').value.trim(),vat:$('f_vat').value==='1'};
+  if(id){Object.assign(S.clients.find(c=>c.id===id),data)}else{S.clients.unshift(Object.assign({id:uid()},data))}
+  save();closeModal();renderSuppliers();toast('Furnitori u ruajt','ok');
+}
+function supplier360(id){
+  const c=clientById(id); if(!c||!c.id)return null;
+  const purs=S.purchases.filter(p=>p.supplierId===id).sort((a,b)=>String(b.date).localeCompare(String(a.date)));
+  const tot=purs.reduce((s,p)=>s+(p.amount+purVAT(p)),0);
+  const paid=purs.filter(p=>p.status==='e_paguar').reduce((s,p)=>s+(p.amount+purVAT(p)),0);
+  const open=tot-paid;
+  const docs=purs.map(p=>p.doc).filter(Boolean);
+  const txs=(S.txs||[]).filter(t=>{const d=String(t.desc||''); return (t.ref&&docs.includes(t.ref))||docs.some(n=>d.includes(n))||(c.name&&d.includes(c.name));}).sort((a,b)=>String(b.date).localeCompare(String(a.date)));
+  const b=[0,0,0,0], t0=new Date(today());
+  purs.forEach(p=>{if(p.status==='e_paguar')return; const rest=p.amount+purVAT(p); const d=Math.floor((t0-new Date(p.date||today()))/86400000); if(d<=30)b[0]+=rest; else if(d<=60)b[1]+=rest; else if(d<=90)b[2]+=rest; else b[3]+=rest;});
+  const kv=[['Tipi',c.type==='te_dyja'?'Klient & furnitor':'Furnitor'],['NIPT',c.nipt||'—'],['Email',c.email||'—'],['Telefoni',c.phone||'—'],['Adresa',c.addr||'—'],['Subjekt i TVSH-së',c.vat?'Po':'Jo'],['Faturat e blerjes',purs.length+' fatura'],['Blerje gjithsej',fmt(tot)+' ALL'],['Paguar',fmt(paid)+' ALL'],['Pa paguar (detyrim)',fmt(open)+' ALL']];
+  const tPur={name:'Faturat e blerjes ('+purs.length+')',rows:[['Nr. dok','Data','Përshkrimi','Kategoria','Pa TVSH','TVSH','Totali','Paguar','Mbetur','Statusi'],...purs.map(p=>[p.doc||('BLERJE-'+(p.id||'').slice(0,5)),String(p.date||''),p.desc||'',p.cat||'',fmt(p.amount),fmt(purVAT(p)),fmt(p.amount+purVAT(p)),p.status==='e_paguar'?fmt(p.amount+purVAT(p)):fmt(0),p.status==='e_paguar'?fmt(0):fmt(p.amount+purVAT(p)),p.status])],refs:purs.map(p=>[{c:0,k:'pur',id:p.id}])};
+  const tPay={name:'Pagesat ('+txs.length+')',rows:[['Data','Përshkrimi','Llogaria','Hyrje','Dalje','Referenca'],...txs.map(t=>[String(t.date||''),t.desc||'',t.account||'',fmt(t.inn||0),fmt(t.out||0),t.ref||''])]};
+  const tAging={name:'Aging i të pagueshmeve',rows:[['0–30 ditë','31–60 ditë','61–90 ditë','90+ ditë','Gjithsej'],[fmt(b[0])+' ALL',fmt(b[1])+' ALL',fmt(b[2])+' ALL',fmt(b[3])+' ALL',fmt(b[0]+b[1]+b[2]+b[3])+' ALL']]};
+  return {kind:'furnitor',id:id,name:c.name,title:'Kartela e furnitorit — '+c.name,note:c.nipt?'NIPT '+c.nipt:'',kv:kv,tables:[tPur,tPay,tAging],data:{furnitor:c,faturat_blerjes:purs,pagesat:txs,aging:{dit0_30:b[0],dit31_60:b[1],dit61_90:b[2],dit90_plus:b[3]}}};
+}
+function supplierCard(id){const m=supplier360(id); if(!m){toast('Furnitori nuk u gjet','err');return} cardRender(m,'<button class="btn" onclick="closeModal();show(\'purchases\');openPurchase()">+ Blerje</button>');}
+function cardExport(kind,id,fmt){
+  const m=kind==='klient'?client360(id):(kind==='furnitor'?supplier360(id):item360(id)); if(!m)return;
+  const base=cardBase(kind,m.name);
+  if(fmt==='json'){exportJSON(base,{exportedAt:new Date().toISOString(),kartela:kind,company:activeMeta().name||'',permbledhje:m.kv,tabela:m.tables.map(t=>({emri:t.name,kolonat:t.rows[0],rreshtat:t.rows.slice(1)})),te_dhena:m.data});return}
+  if(fmt==='excel'){exportExcelXLS(base+'.xls',m.title,[{name:'Përmbledhje',rows:[['Fusha','Vlera'],...m.kv]},...m.tables.map(t=>({name:t.name.slice(0,31),rows:t.rows}))]);return}
+  if(fmt==='pdf'){cardPdf(m.title,(activeMeta().name||'')+(m.note?' · '+m.note:''),m.kv,m.tables);}
 }
 
 /* ================= KARTELA ME TAB + EXCEL REAL (.xlsx) ================= */
